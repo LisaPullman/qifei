@@ -20,7 +20,7 @@ app.use(helmet({
 app.use(cors({
   origin: env.nodeEnv === 'production'
     ? env.corsOrigin.split(',').map(origin => origin.trim())
-    : ['http://localhost:5173', 'http://localhost:8080'],
+    : ['http://localhost:5173', 'http://localhost:8080', 'http://localhost:3000'],
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization', 'X-Request-ID'],

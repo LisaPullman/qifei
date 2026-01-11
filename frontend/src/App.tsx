@@ -42,6 +42,7 @@ const Cart = lazy(() => import('./pages/Cart'));
 const Careers = lazy(() => import('./pages/Careers'));
 const Games = lazy(() => import('./pages/Games'));
 const Admin = lazy(() => import('./pages/Admin'));
+const AdminPilots = lazy(() => import('./pages/AdminPilots'));
 const AdminLogin = lazy(() => import('./pages/AdminLogin'));
 const SearchPage = lazy(() => import('./pages/Search'));
 const NotFound = lazy(() => import('./pages/NotFound'));
@@ -130,6 +131,10 @@ function App() {
                           <Admin />
                         </ProtectedRoute>
                       }
+                    />
+                    <Route
+                      path="/admin/pilots"
+                      element={<AdminPilots />}
                     />
                     <Route path="/orders" element={<Orders />} />
                     <Route path="/orders/:id" element={<OrderDetail />} />

@@ -486,5 +486,5 @@ export const navMenu = [
   { name: "周边商城", path: "/shop" },
   { name: "新闻动态", path: "/news" },
   { name: "互动游戏", path: "/games" },
-  { name: "后台管理", path: "/admin" }
+  { name: "后台管理", path: "/admin/pilots" }
 ];
