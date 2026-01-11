@@ -169,7 +169,7 @@ const Hero = () => {
       <VideoModal
         isOpen={isVideoModalOpen}
         onClose={() => setIsVideoModalOpen(false)}
-        videoSrc="/起飞航空宣传.mp4"
+        videoSrc="/videos/qifei-promo.mp4"
       />
     </section>
   );

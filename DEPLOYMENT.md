@@ -177,6 +177,10 @@ ssh qifei-prod "cd /home/ubuntu/qifei && sudo docker-compose down"
 4. 前端构建需 Node 20，否则会触发 `EBADENGINE`。
 5. 部署后若容器 `unhealthy`，通常是 healthcheck 依赖 `wget` 未安装。
 6. 首次必须执行 `prisma db push`，否则表不存在导致 seed 失败。
+7. **静态图片/视频必须放到 `frontend/public` 内**，否则 Nginx 无法访问；例如 `/pic/*.png`、`/videos/*.mp4`。
+8. **视频或图片 403 通常是文件权限问题**：确保容器内 `/usr/share/nginx/html` 下资源至少为 `644`（已在 `frontend/Dockerfile` 中执行 `chmod -R a+rX`）。
+9. **视频地址请使用 ASCII 文件名**（例如 `/videos/qifei-promo.mp4`），避免中文路径在不同环境下编码/权限问题。
+10. **前端调用后端跨域**：`CORS_ORIGIN` 必须包含 `http://43.143.108.114:8080`，否则管理后台请求会被浏览器拦截。
 
 ---
 
