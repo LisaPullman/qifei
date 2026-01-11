@@ -1,0 +1,162 @@
+import { Suspense, useEffect, lazy } from 'react';
+import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import ErrorBoundary from './components/ErrorBoundary';
+import { ToastProvider } from './components/Toast';
+import Header from './components/Header';
+import Footer from './components/Footer';
+import ScrollToTop from './components/ScrollToTop';
+import BackToTop from './components/BackToTop';
+import ProtectedRoute from './components/ProtectedRoute';
+import Hero from './components/Hero';
+import AircraftShowcase from './components/AircraftShowcase';
+import CompanyIntro from './components/CompanyIntro';
+import CoursePreview from './components/CoursePreview';
+import CTASection from './components/CTASection';
+
+// Pages
+const About = lazy(() => import('./pages/About'));
+const Courses = lazy(() => import('./pages/Courses'));
+const CourseDetail = lazy(() => import('./pages/CourseDetail'));
+const Science = lazy(() => import('./pages/Science'));
+const ScienceDetail = lazy(() => import('./pages/ScienceDetail'));
+const ScienceChallenges = lazy(() => import('./pages/ScienceChallenges'));
+const Competitions = lazy(() => import('./pages/Competitions'));
+const CompetitionDetail = lazy(() => import('./pages/CompetitionDetail'));
+const Shop = lazy(() => import('./pages/Shop'));
+const Auth = lazy(() => import('./pages/Auth'));
+const News = lazy(() => import('./pages/News'));
+const NewsDetail = lazy(() => import('./pages/NewsDetail'));
+const Activities = lazy(() => import('./pages/Activities'));
+const ActivityDetail = lazy(() => import('./pages/ActivityDetail'));
+const Help = lazy(() => import('./pages/Help'));
+const Contact = lazy(() => import('./pages/Contact'));
+const Partners = lazy(() => import('./pages/Partners'));
+const Students = lazy(() => import('./pages/Students'));
+const LearningCenter = lazy(() => import('./pages/LearningCenter'));
+const Orders = lazy(() => import('./pages/Orders'));
+const OrderDetail = lazy(() => import('./pages/OrderDetail'));
+const Awards = lazy(() => import('./pages/Awards'));
+const Notifications = lazy(() => import('./pages/Notifications'));
+const Support = lazy(() => import('./pages/Support'));
+const Cart = lazy(() => import('./pages/Cart'));
+const Careers = lazy(() => import('./pages/Careers'));
+const Games = lazy(() => import('./pages/Games'));
+const Admin = lazy(() => import('./pages/Admin'));
+const AdminLogin = lazy(() => import('./pages/AdminLogin'));
+const SearchPage = lazy(() => import('./pages/Search'));
+const NotFound = lazy(() => import('./pages/NotFound'));
+import './styles/global.css';
+
+// 滚动显示动画 hook
+const useScrollReveal = () => {
+  useEffect(() => {
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('visible');
+          }
+        });
+      },
+      {
+        threshold: 0.1,
+        rootMargin: '0px 0px -50px 0px'
+      }
+    );
+
+    document.querySelectorAll('.scroll-reveal').forEach((el) => {
+      observer.observe(el);
+    });
+
+    return () => observer.disconnect();
+  }, []);
+};
+
+// 首页组件
+const HomePage = () => {
+  return (
+    <>
+      <Hero />
+      <CompanyIntro />
+      <CoursePreview />
+      <AircraftShowcase />
+      <CTASection />
+    </>
+  );
+};
+
+import { LanguageProvider } from './contexts/LanguageContext';
+
+function App() {
+  useScrollReveal();
+
+  return (
+    <ErrorBoundary>
+      <LanguageProvider>
+        <ToastProvider>
+          <Router>
+            <div className="min-h-screen site-shell">
+              <a href="#main-content" className="skip-to-main">
+                跳转到主要内容 / Skip to main content
+              </a>
+              <ScrollToTop />
+              <Header />
+
+              <main id="main-content">
+                <Suspense fallback={<div className="p-8 text-center text-gray-400">加载中...</div>}>
+                  <Routes>
+                    <Route path="/" element={<HomePage />} />
+                    <Route path="/about" element={<About />} />
+                    <Route path="/courses" element={<Courses />} />
+                    <Route path="/courses/:id" element={<CourseDetail />} />
+                    <Route path="/science" element={<Science />} />
+                    <Route path="/science/challenges" element={<ScienceChallenges />} />
+                    <Route path="/science/:id" element={<ScienceDetail />} />
+                    <Route path="/competitions" element={<Competitions />} />
+                    <Route path="/competitions/:id" element={<CompetitionDetail />} />
+                    <Route path="/shop" element={<Shop />} />
+                    <Route path="/cart" element={<Cart />} />
+                    <Route path="/news" element={<News />} />
+                    <Route path="/news/:id" element={<NewsDetail />} />
+                    <Route path="/activities" element={<Activities />} />
+                    <Route path="/activities/:id" element={<ActivityDetail />} />
+                    <Route path="/learning" element={<LearningCenter />} />
+                    <Route path="/games" element={<Games />} />
+                    <Route path="/admin-login" element={<AdminLogin />} />
+                    <Route
+                      path="/admin"
+                      element={
+                        <ProtectedRoute requireAdmin>
+                          <Admin />
+                        </ProtectedRoute>
+                      }
+                    />
+                    <Route path="/orders" element={<Orders />} />
+                    <Route path="/orders/:id" element={<OrderDetail />} />
+                    <Route path="/awards" element={<Awards />} />
+                    <Route path="/notifications" element={<Notifications />} />
+                    <Route path="/support" element={<Support />} />
+                    <Route path="/help" element={<Help />} />
+                    <Route path="/contact" element={<Contact />} />
+                    <Route path="/partners" element={<Partners />} />
+                    <Route path="/students" element={<Students />} />
+                    <Route path="/careers" element={<Careers />} />
+                    <Route path="/search" element={<SearchPage />} />
+                    <Route path="/auth" element={<Auth />} />
+                    <Route path="/404" element={<NotFound />} />
+                    <Route path="*" element={<Navigate to="/404" replace />} />
+                  </Routes>
+                </Suspense>
+              </main>
+
+              <BackToTop />
+              <Footer />
+            </div>
+          </Router>
+        </ToastProvider>
+      </LanguageProvider>
+    </ErrorBoundary>
+  );
+}
+
+export default App;

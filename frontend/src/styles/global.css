@@ -1,0 +1,570 @@
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;600;700&family=Source+Sans+3:wght@300;400;600;700&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --primary-dark: #0b1024;
+  --primary-blue: #13264a;
+  --accent-sky: #50d1ff;
+  --accent-sun: #ff7a45;
+  --accent-rose: #ff9ab3;
+  --text-primary: #ffffff;
+  --text-secondary: #b9c2d1;
+  --glass-bg: rgba(255, 255, 255, 0.08);
+  --glass-border: rgba(255, 255, 255, 0.16);
+  --focus-visible: #50d1ff;
+  --font-display: 'Source Sans 3', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --font-body: 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+}
+
+/* Reduce motion for users who prefer it */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Screen reader only content */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border-width: 0;
+}
+
+.sr-only-focusable:focus {
+  position: static;
+  width: auto;
+  height: auto;
+  padding: inherit;
+  margin: inherit;
+  overflow: visible;
+  clip: auto;
+  white-space: normal;
+}
+
+/* Skip to main content link */
+.skip-to-main {
+  position: absolute;
+  top: -100%;
+  left: 16px;
+  z-index: 9999;
+  padding: 8px 16px;
+  background: var(--accent-sky);
+  color: var(--primary-dark);
+  text-decoration: none;
+  font-weight: 600;
+  border-radius: 4px;
+  transition: top 0.3s;
+}
+
+.skip-to-main:focus {
+  top: 16px;
+}
+
+/* Focus visible styles for better keyboard navigation */
+*:focus-visible {
+  outline: 2px solid var(--focus-visible);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--focus-visible);
+  outline-offset: 2px;
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: var(--font-body);
+  background: var(--primary-dark);
+  color: var(--text-primary);
+  line-height: 1.6;
+  overflow-x: hidden;
+}
+
+/* 自定义滚动条 */
+::-webkit-scrollbar {
+  width: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--primary-dark);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--accent-sky);
+  border-radius: 4px;
+}
+
+/* 动画效果 */
+@keyframes float {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-20px);
+  }
+}
+
+@keyframes pulse-glow {
+  0%, 100% {
+    box-shadow: 0 0 20px var(--accent-sky), 0 0 40px rgba(80, 209, 255, 0.4);
+  }
+  50% {
+    box-shadow: 0 0 40px rgba(80, 209, 255, 0.5), 0 0 90px rgba(255, 122, 69, 0.25);
+  }
+}
+
+@keyframes gradient-shift {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+@keyframes slide-up {
+  from {
+    opacity: 0;
+    transform: translateY(50px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes scale-in {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* 工具类 */
+.glass-effect {
+  background: var(--glass-bg);
+  backdrop-filter: blur(20px);
+  border: 1px solid var(--glass-border);
+}
+
+.gradient-text {
+  background: linear-gradient(135deg, var(--accent-sun), var(--accent-sky));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.animated-gradient {
+  background: linear-gradient(-45deg, #0b1024, #182a4a, #1b3a60, #17203d);
+  background-size: 400% 400%;
+  animation: gradient-shift 15s ease infinite;
+}
+
+.site-shell {
+  position: relative;
+  background: radial-gradient(circle at 20% 10%, rgba(255, 154, 179, 0.15), transparent 45%),
+    radial-gradient(circle at 80% 15%, rgba(80, 209, 255, 0.2), transparent 45%),
+    radial-gradient(circle at 50% 85%, rgba(255, 122, 69, 0.18), transparent 55%),
+    linear-gradient(180deg, #0b1024 0%, #101a35 50%, #0c1020 100%);
+}
+
+.site-shell::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.12) 1px, transparent 1px);
+  background-size: 32px 32px;
+  opacity: 0.12;
+  pointer-events: none;
+  mix-blend-mode: screen;
+}
+
+.site-shell > * {
+  position: relative;
+  z-index: 1;
+}
+
+.hero-dream {
+  background: radial-gradient(circle at 20% 20%, rgba(255, 122, 69, 0.18), transparent 45%),
+    radial-gradient(circle at 75% 10%, rgba(80, 209, 255, 0.25), transparent 45%),
+    linear-gradient(180deg, rgba(11, 16, 36, 0.9) 0%, rgba(11, 16, 36, 0.65) 100%);
+}
+
+.section-dream {
+  background: radial-gradient(circle at 10% 20%, rgba(80, 209, 255, 0.18), transparent 45%),
+    radial-gradient(circle at 85% 80%, rgba(255, 122, 69, 0.15), transparent 50%),
+    linear-gradient(180deg, rgba(9, 13, 32, 0.9) 0%, rgba(11, 16, 36, 0.95) 100%);
+}
+
+.text-accent {
+  color: var(--accent-sky);
+}
+
+.text-sun {
+  color: var(--accent-sun);
+}
+
+.font-display {
+  font-family: var(--font-display);
+  letter-spacing: 0.02em;
+}
+
+.bg-accent {
+  background: var(--accent-sky);
+}
+
+.bg-sun {
+  background: var(--accent-sun);
+}
+
+.card-dream {
+  background: linear-gradient(140deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.02));
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 20px 60px rgba(6, 8, 20, 0.45);
+}
+
+.intro-dropcap::first-letter {
+  font-size: 3rem;
+  font-weight: 700;
+  color: var(--accent-sun);
+  float: left;
+  margin-right: 0.75rem;
+  line-height: 1;
+}
+
+/* 飞机卡片样式 */
+.aircraft-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: 20px;
+  transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.aircraft-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
+  transition: left 0.5s;
+}
+
+.aircraft-card:hover::before {
+  left: 100%;
+}
+
+.aircraft-card:hover {
+  transform: translateY(-10px) scale(1.02);
+  box-shadow: 0 25px 50px -12px rgba(80, 209, 255, 0.25);
+}
+
+/* 英雄区域 */
+.hero-section {
+  position: relative;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.hero-section::before {
+  content: '';
+  position: absolute;
+  top: -50%;
+  left: -50%;
+  width: 200%;
+  height: 200%;
+  background: radial-gradient(circle, rgba(255, 122, 69, 0.18) 0%, transparent 50%);
+  animation: pulse-glow 4s ease-in-out infinite;
+}
+
+/* 粒子背景 */
+.particles {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 0;
+}
+
+.particle {
+  position: absolute;
+  width: 2px;
+  height: 2px;
+  background: var(--accent-sky);
+  border-radius: 50%;
+  opacity: 0.5;
+  animation: float 10s infinite;
+}
+
+/* 按钮样式 */
+.btn-primary {
+  position: relative;
+  padding: 14px 32px;
+  background: linear-gradient(135deg, var(--accent-sun), var(--accent-sky));
+  border: none;
+  border-radius: 50px;
+  color: white;
+  font-weight: 600;
+  font-size: 16px;
+  cursor: pointer;
+  overflow: hidden;
+  transition: all 0.3s;
+}
+
+.btn-primary::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.3), transparent);
+  transition: left 0.5s;
+}
+
+.btn-primary:hover::before {
+  left: 100%;
+}
+
+.btn-primary:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 30px rgba(255, 122, 69, 0.35);
+}
+
+/* 统计数字动画 */
+.stat-number {
+  font-size: 3rem;
+  font-weight: 700;
+  background: linear-gradient(135deg, var(--accent-sun), var(--accent-sky));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+/* 响应式设计 */
+@media (max-width: 768px) {
+  .stat-number {
+    font-size: 2rem;
+  }
+
+  .hero-section h1 {
+    font-size: 2rem !important;
+  }
+}
+
+/* 加载动画 */
+.loading-spinner {
+  width: 40px;
+  height: 40px;
+  border: 3px solid var(--glass-border);
+  border-top-color: var(--accent-sky);
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* 页面过渡 */
+.page-transition {
+  animation: slide-up 0.5s ease-out;
+}
+
+/* 导航栏样式 */
+.nav-link {
+  position: relative;
+  color: var(--text-secondary);
+  text-decoration: none;
+  padding: 8px 16px;
+  transition: color 0.3s;
+}
+
+.nav-link::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  width: 0;
+  height: 2px;
+  background: var(--accent-sky);
+  transition: all 0.3s;
+  transform: translateX(-50%);
+}
+
+.nav-link:hover,
+.nav-link.active {
+  color: var(--accent-sky);
+}
+
+.nav-link:hover::after,
+.nav-link.active::after {
+  width: 80%;
+}
+
+/* 图片容器 */
+.image-container {
+  position: relative;
+  overflow: hidden;
+  border-radius: 16px;
+}
+
+.image-container img {
+  transition: transform 0.5s;
+}
+
+.image-container:hover img {
+  transform: scale(1.1);
+}
+
+/* 特征卡片 */
+.feature-card {
+  padding: 2rem;
+  border-radius: 16px;
+  background: var(--glass-bg);
+  backdrop-filter: blur(10px);
+  border: 1px solid var(--glass-border);
+  transition: all 0.3s;
+}
+
+.feature-card:hover {
+  transform: translateY(-5px);
+  border-color: var(--accent-sky);
+}
+
+/* 滚动显示动画 */
+.scroll-reveal {
+  opacity: 0;
+  transform: translateY(30px);
+  transition: all 0.8s ease;
+}
+
+.scroll-reveal.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* 触摸反馈动画 - 移动端优化 */
+@media (hover: none) and (pointer: coarse) {
+  /* 触摸设备上的按钮反馈 */
+  button,
+  a,
+  .btn-primary {
+    -webkit-tap-highlight-color: rgba(80, 209, 255, 0.3);
+    tap-highlight-color: rgba(80, 209, 255, 0.3);
+  }
+
+  button:active,
+  a:active,
+  .btn-primary:active {
+    transform: scale(0.97);
+    opacity: 0.8;
+    transition: transform 0.1s, opacity 0.1s;
+  }
+
+  /* 移动端优化触摸目标 */
+  input[type="checkbox"],
+  input[type="radio"] {
+    min-width: 24px;
+    min-height: 24px;
+  }
+
+  /* 移除移动端点击高亮延迟 */
+  * {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* 交互元素保留触摸反馈 */
+  button:active,
+  a:active,
+  [role="button"]:active {
+    -webkit-tap-highlight-color: rgba(80, 209, 255, 0.3);
+    background-color: rgba(80, 209, 255, 0.15);
+  }
+}
+
+/* 移动端特定优化 */
+@media (max-width: 768px) {
+  /* 增加移动端可点击区域 */
+  .nav-link {
+    padding: 12px 16px;
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+  }
+
+  /* 确保按钮最小触摸尺寸 */
+  button,
+  a.btn-primary,
+  .glass-effect {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  /* 移动端卡片触摸反馈 */
+  .aircraft-card {
+    transition: transform 0.2s;
+  }
+
+  .aircraft-card:active {
+    transform: scale(0.98);
+  }
+}
+
+/* 防止文本选择优化交互体验 */
+button,
+a,
+.no-select {
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
+  user-select: none;
+}
+
+/* 输入框保持可选 */
+input,
+textarea {
+  -webkit-user-select: text;
+  -moz-user-select: text;
+  -ms-user-select: text;
+  user-select: text;
+}

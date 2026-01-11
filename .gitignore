@@ -1,0 +1,28 @@
+node_modules
+**/node_modules
+.env
+.env.*
+!.env.example
+dist
+build
+coverage
+.DS_Store
+.vscode
+
+# 视频文件
+*.mp4
+*.avi
+*.mov
+*.MOV
+*.mkv
+*.webm
+
+# mp4 目录
+mp4/
+
+# 大图片文件目录
+pic/起飞图片/
+
+# 大的 JPG 文件
+frontend/src/assets/aircraft/j-16.jpg
+frontend/src/assets/news/suzhou-broadcast.jpg

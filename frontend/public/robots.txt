@@ -1,0 +1,13 @@
+# Robots.txt for 起飞航空航天
+
+User-agent: *
+Allow: /
+
+Disallow: /auth/
+Disallow: /api/
+
+# Sitemap
+Sitemap: https://qifeiaerospace.com/sitemap.xml
+
+# Crawl delay (optional)
+Crawl-delay: 1
