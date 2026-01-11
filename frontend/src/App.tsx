@@ -97,9 +97,6 @@ function App() {
         <ToastProvider>
           <Router>
             <div className="min-h-screen site-shell">
-              <a href="#main-content" className="skip-to-main">
-                跳转到主要内容 / Skip to main content
-              </a>
               <ScrollToTop />
               <Header />
 
