@@ -11,7 +11,7 @@ echo ""
 echo "请选择要执行的步骤："
 echo "1. 检查服务器状态"
 echo "2. 安装Docker环境"
-echo "3. 上传项目文件"
+echo "3. 上传项目文件（打包+scp）"
 echo "4. 启动服务"
 echo "5. 初始化数据库"
 echo "6. 一键完整部署"
@@ -54,7 +54,7 @@ EOF
         echo "上传项目文件..."
         ssh qifei-prod "mkdir -p /home/ubuntu/qifei"
         
-        rsync -avz --delete \
+        tar czf /tmp/qifei.tar.gz \
             --exclude 'node_modules' \
             --exclude '.git' \
             --exclude 'dist' \
@@ -64,9 +64,9 @@ EOF
             --exclude 'mp4' \
             --exclude 'pic' \
             --exclude 'ssh' \
-            -e "ssh" \
-            ./ qifei-prod:/home/ubuntu/qifei/
-        
+            .
+        scp /tmp/qifei.tar.gz qifei-prod:/home/ubuntu/qifei/
+        ssh qifei-prod "cd /home/ubuntu/qifei && tar xzf qifei.tar.gz"
         scp .env.production qifei-prod:/home/ubuntu/qifei/.env
         echo "文件上传完成"
         ;;
@@ -75,10 +75,10 @@ EOF
         echo "启动服务..."
         ssh qifei-prod << 'EOF'
 cd /home/ubuntu/qifei
-docker-compose down || true
-docker-compose up -d --build
+sudo docker-compose down || true
+sudo docker-compose up -d --build
 sleep 10
-docker-compose ps
+sudo docker-compose ps
 echo ""
 echo "服务已启动"
 echo "前端: http://43.143.108.114:8080"
@@ -90,8 +90,8 @@ EOF
         echo "初始化数据库..."
         ssh qifei-prod << 'EOF'
 cd /home/ubuntu/qifei
-docker-compose exec -T backend npx prisma migrate deploy || echo "迁移失败"
-docker-compose exec -T backend npx prisma db seed || echo "种子数据失败"
+sudo docker-compose exec -T backend npx prisma db push || echo "db push 失败"
+sudo docker-compose exec -T backend npx prisma db seed || echo "种子数据失败"
 echo "数据库初始化完成"
 EOF
         ;;
@@ -101,7 +101,7 @@ EOF
         echo ""
         echo "步骤1/4: 上传文件..."
         ssh qifei-prod "mkdir -p /home/ubuntu/qifei"
-        rsync -avz --delete \
+        tar czf /tmp/qifei.tar.gz \
             --exclude 'node_modules' \
             --exclude '.git' \
             --exclude 'dist' \
@@ -111,15 +111,16 @@ EOF
             --exclude 'mp4' \
             --exclude 'pic' \
             --exclude 'ssh' \
-            -e "ssh" \
-            ./ qifei-prod:/home/ubuntu/qifei/
+            .
+        scp /tmp/qifei.tar.gz qifei-prod:/home/ubuntu/qifei/
+        ssh qifei-prod "cd /home/ubuntu/qifei && tar xzf qifei.tar.gz"
         scp .env.production qifei-prod:/home/ubuntu/qifei/.env
         
         echo "步骤2/4: 启动服务..."
         ssh qifei-prod << 'EOF'
 cd /home/ubuntu/qifei
-docker-compose down || true
-docker-compose up -d --build
+sudo docker-compose down || true
+sudo docker-compose up -d --build
 EOF
         
         echo "步骤3/4: 等待服务就绪..."
@@ -128,9 +129,9 @@ EOF
         echo "步骤4/4: 初始化数据库..."
         ssh qifei-prod << 'EOF'
 cd /home/ubuntu/qifei
-docker-compose exec -T backend npx prisma migrate deploy || echo "迁移可能已完成"
-docker-compose exec -T backend npx prisma db seed || echo "种子数据可能已存在"
-docker-compose ps
+sudo docker-compose exec -T backend npx prisma db push || echo "db push 可能已完成"
+sudo docker-compose exec -T backend npx prisma db seed || echo "种子数据可能已存在"
+sudo docker-compose ps
 EOF
         
         echo ""

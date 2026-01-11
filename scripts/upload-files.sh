@@ -12,9 +12,9 @@ echo "======================================"
 # 创建部署目录
 ssh $SERVER "mkdir -p $DEPLOY_DIR"
 
-# 上传项目文件（排除不必要的文件）
-echo "正在同步文件..."
-rsync -avz --delete \
+# 上传项目文件（打包+scp）
+echo "正在打包文件..."
+tar czf /tmp/qifei.tar.gz \
     --exclude 'node_modules' \
     --exclude '.git' \
     --exclude 'dist' \
@@ -25,8 +25,11 @@ rsync -avz --delete \
     --exclude 'pic' \
     --exclude 'ssh' \
     --exclude 'scripts' \
-    -e "ssh" \
-    ./ $SERVER:$DEPLOY_DIR/
+    .
+
+echo "正在上传文件..."
+scp /tmp/qifei.tar.gz $SERVER:$DEPLOY_DIR/
+ssh $SERVER "cd $DEPLOY_DIR && tar xzf qifei.tar.gz"
 
 # 复制环境变量文件
 echo "上传环境配置..."

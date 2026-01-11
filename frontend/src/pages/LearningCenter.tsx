@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { PlayCircle, ProgressCheck } from 'lucide-react';
+import { PlayCircle, CheckCircle2 } from 'lucide-react';
 
 import Breadcrumb from '../components/Breadcrumb';
 import Loading from '../components/Loading';
@@ -38,7 +38,7 @@ const LearningCenter = () => {
                   <div className="text-cyan-400 font-semibold">
                     {item.progressPercentage}% 完成
                   </div>
-                  <ProgressCheck className="w-5 h-5 text-cyan-400" />
+                  <CheckCircle2 className="w-5 h-5 text-cyan-400" />
                 </div>
                 <button className="btn-primary w-full flex items-center justify-center gap-2">
                   <PlayCircle className="w-5 h-5" />

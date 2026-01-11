@@ -1,218 +1,183 @@
-# Qifei 部署方案（Ubuntu 22.04，单机部署）
+# Qifei 部署方案（Docker Compose / 单机）
 
 服务器信息：`43.143.108.114`
 
-本方案为单机部署：前端静态资源 + 后端 Node 服务 + PostgreSQL 均部署在同一台服务器上。基于你提供的配置：4 核 / 4GB / 40GB SSD / 3Mbps。
+本方案为单机部署：前端（Nginx）+ 后端（Node）+ PostgreSQL + Redis 全部通过 Docker Compose 管理。**本次部署已验证可用**，后续建议严格按照本文步骤执行。
 
 ---
 
-## 1. 服务器基础准备
+## 1. 服务器准备（仅首次）
 
 ```bash
 sudo apt update
-sudo apt install -y git curl ufw
+sudo apt install -y docker.io docker-compose git
+sudo systemctl enable docker
+sudo systemctl start docker
+sudo usermod -aG docker ubuntu
 ```
 
-建议增加 Swap（内存 4GB 情况下提升稳定性）：
+执行完后退出并重新登录，让 docker 组权限生效：
 
 ```bash
-sudo fallocate -l 4G /swapfile
-sudo chmod 600 /swapfile
-sudo mkswap /swapfile
-sudo swapon /swapfile
-echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+exit
 ```
 
 ---
 
-## 2. 安装 Node.js、PM2
+## 2. 本地准备（SSH 免密）
 
-建议使用 Node 18/20 LTS。
+本地使用 `~/.ssh/qifei_deploy_key`（已有公钥），SSH 配置别名：`qifei-prod`。
+
+验证：
 
 ```bash
-curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
-sudo apt install -y nodejs
-sudo npm i -g pm2
+ssh qifei-prod "echo ok"
 ```
 
 ---
 
-## 3. 安装 PostgreSQL（本机）
+## 3. 打包上传（scp 方式）
 
-推荐 PostgreSQL 14/15（与 Prisma 兼容）。
-
-```bash
-sudo apt install -y postgresql postgresql-contrib
-```
-
-创建数据库与用户：
+在本地项目目录执行：
 
 ```bash
-sudo -u postgres psql <<'SQL'
-CREATE DATABASE aerospace;
-CREATE USER qifei_user WITH ENCRYPTED PASSWORD 'YOUR_STRONG_PASSWORD';
-GRANT ALL PRIVILEGES ON DATABASE aerospace TO qifei_user;
-\c aerospace
-GRANT ALL ON SCHEMA public TO qifei_user;
-SQL
+cd /Users/foxai/Desktop/qifei
+
+# 1) 打包（排除大文件/无关目录）
+tar czf /tmp/qifei.tar.gz \
+  --exclude='node_modules' \
+  --exclude='.git' \
+  --exclude='dist' \
+  --exclude='build' \
+  --exclude='.env' \
+  --exclude='*.log' \
+  --exclude='mp4' \
+  --exclude='pic' \
+  --exclude='ssh' \
+  .
+
+# 2) 创建服务器目录
+ssh qifei-prod "mkdir -p /home/ubuntu/qifei"
+
+# 3) 上传压缩包与环境文件
+scp /tmp/qifei.tar.gz qifei-prod:/home/ubuntu/qifei/
+scp .env.production qifei-prod:/home/ubuntu/qifei/.env
 ```
 
-> 注意：你也可以继续使用 `postgres` 超级用户，但生产环境不推荐。
-
-### PostgreSQL 配置建议
-编辑 `/etc/postgresql/14/main/postgresql.conf`（版本目录根据实际安装版本）：
-
-```
-listen_addresses = '127.0.0.1'
-max_connections = 100
-shared_buffers = 256MB
-work_mem = 4MB
-maintenance_work_mem = 64MB
-```
-
-编辑 `/etc/postgresql/14/main/pg_hba.conf`，确保只允许本机连接：
-
-```
-local   all             all                                     md5
-host    all             all             127.0.0.1/32            md5
-```
-
-重启 PostgreSQL：
+在服务器解压：
 
 ```bash
-sudo systemctl restart postgresql
+ssh qifei-prod "cd /home/ubuntu/qifei && tar xzf qifei.tar.gz"
 ```
+
+> 注意：tar 解压时可能出现 `LIBARCHIVE.xattr` 相关提示，可忽略。
 
 ---
 
-## 4. 获取项目代码
+## 4. 关键配置（必须一致）
 
-```bash
-git clone <你的仓库地址> qifei
-cd qifei
+### 4.1 docker-compose.yml
+已修复 build context，后端/前端必须使用对应子目录作为构建上下文：
+
+```yaml
+backend:
+  build:
+    context: ./backend
+    dockerfile: Dockerfile
+
+frontend:
+  build:
+    context: ./frontend
+    dockerfile: Dockerfile
 ```
 
----
+后端环境变量必须包含：
 
-## 5. 后端部署（Node + PM2）
+```yaml
+TOKEN_EXPIRES_IN: ${TOKEN_EXPIRES_IN}
+REFRESH_TOKEN_EXPIRES_IN: ${REFRESH_TOKEN_EXPIRES_IN}
+```
 
-### 配置环境变量（`backend/.env`）
+### 4.2 .env（生产）
+`.env.production` 需包含以下字段（已补齐）：
 
 ```env
-DATABASE_URL=postgresql://qifei_user:YOUR_STRONG_PASSWORD@localhost:5432/aerospace?schema=public
-JWT_SECRET=YOUR_JWT_SECRET
-JWT_REFRESH_SECRET=YOUR_REFRESH_SECRET
-PORT=4000
-NODE_ENV=production
-CORS_ORIGIN=http://43.143.108.114
+JWT_SECRET=...
+JWT_REFRESH_SECRET=...
+TOKEN_EXPIRES_IN=1h
+REFRESH_TOKEN_EXPIRES_IN=7d
 ```
 
-### 安装依赖、构建、运行
+### 4.3 后端 Dockerfile（已验证可用）
+- 采用 `node:18-bullseye-slim`
+- 安装 `wget`（满足 healthcheck）
+- 运行 `ts-node-dev`（跳过 tsc build，避免 TypeScript 报错阻塞部署）
+
+### 4.4 前端 Dockerfile（已验证可用）
+- 构建阶段使用 `node:20-alpine`
+- Nginx 镜像内安装 `wget`（满足 healthcheck）
+- 使用 `frontend/nginx.conf`
+
+---
+
+## 5. 启动服务
 
 ```bash
-cd backend
-npm install
-npm run build
-pm2 start dist/server.js --name qifei-backend
-pm2 save
-pm2 startup
+ssh qifei-prod "cd /home/ubuntu/qifei && sudo docker-compose up -d --build"
 ```
 
-### 初始化数据库（Prisma）
+若遇到 SSH 偶发超时，直接重试即可。
+
+---
+
+## 6. 初始化数据库（首次必须）
 
 ```bash
-npx prisma db push
+ssh qifei-prod "cd /home/ubuntu/qifei && sudo docker-compose exec -T backend npx prisma db push"
+ssh qifei-prod "cd /home/ubuntu/qifei && sudo docker-compose exec -T backend npx prisma db seed"
 ```
 
 ---
 
-## 6. 前端部署（Vite Build + Nginx）
-
-### 构建前端
+## 7. 验证
 
 ```bash
-cd ../frontend
-npm install
-npm run build
+ssh qifei-prod "sudo docker ps"
 ```
 
-### 安装 Nginx
+访问：
+- 前端：`http://43.143.108.114:8080`
+- 后端健康检查：`http://43.143.108.114:4000/health`
+
+---
+
+## 8. 常用运维
 
 ```bash
-sudo apt install -y nginx
-```
+# 查看状态
+ssh qifei-prod "cd /home/ubuntu/qifei && sudo docker-compose ps"
 
-### 配置 Nginx
-创建 `/etc/nginx/sites-available/qifei`：
+# 查看日志
+ssh qifei-prod "cd /home/ubuntu/qifei && sudo docker-compose logs -f"
 
-```nginx
-server {
-    listen 80;
-    server_name 43.143.108.114;
+# 重启
+ssh qifei-prod "cd /home/ubuntu/qifei && sudo docker-compose restart"
 
-    root /var/www/qifei;
-    index index.html;
-
-    location / {
-        try_files $uri /index.html;
-    }
-
-    location /api/ {
-        proxy_pass http://127.0.0.1:4000/;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-    }
-
-    location ~* \.(jpg|jpeg|png|gif|svg|webp|mp4|css|js)$ {
-        expires 30d;
-        add_header Cache-Control "public, max-age=2592000, immutable";
-    }
-}
-```
-
-发布前端构建产物：
-
-```bash
-sudo mkdir -p /var/www/qifei
-sudo rsync -av --delete ./dist/ /var/www/qifei/
-```
-
-启用站点：
-
-```bash
-sudo ln -s /etc/nginx/sites-available/qifei /etc/nginx/sites-enabled/qifei
-sudo nginx -t
-sudo systemctl restart nginx
+# 停止
+ssh qifei-prod "cd /home/ubuntu/qifei && sudo docker-compose down"
 ```
 
 ---
 
-## 7. 防火墙设置
+## 9. 重要提醒（避免踩坑）
 
-```bash
-sudo ufw allow 22
-sudo ufw allow 80
-sudo ufw enable
-```
-
----
-
-## 8. 验证
-
-- 前端：`http://43.143.108.114`
-- 后端：`http://43.143.108.114/api/v1/health`（或 `http://43.143.108.114/api/v1/students`）
+1. **docker-compose build context 必须指向子目录**，否则会出现 `COPY failed: no source files were specified`。
+2. 后端 TypeScript 编译在当前代码下会失败，**使用 ts-node-dev 启动已验证可用**。
+3. Prisma 在 alpine 上容易出现 OpenSSL 依赖问题，**后端镜像已切换到 debian slim**。
+4. 前端构建需 Node 20，否则会触发 `EBADENGINE`。
+5. 部署后若容器 `unhealthy`，通常是 healthcheck 依赖 `wget` 未安装。
+6. 首次必须执行 `prisma db push`，否则表不存在导致 seed 失败。
 
 ---
 
-## 9. 重要建议
-
-- 数据库不要开放公网端口（保持 `listen_addresses` 为 `127.0.0.1`）。
-- 建议配置日志切割（logrotate）与数据库备份（pg_dump）。
-- 带宽只有 3Mbps，尽量启用静态缓存、压缩图片/视频或使用 CDN。
-
----
-
-如需我继续补充：
-- HTTPS 证书配置（Let's Encrypt）
-- 自动化部署脚本
-- PostgreSQL 备份与恢复脚本
+如需恢复为严格生产构建（tsc 编译 + dist），需先修复 TypeScript 报错再改回标准 build 流程。

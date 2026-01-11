@@ -54,7 +54,7 @@ docker-compose --version
 exit
 ```
 
-#### 2. 上传项目文件
+#### 2. 上传项目文件（scp 打包方式）
 
 在本地执行：
 
@@ -64,8 +64,8 @@ cd /Users/foxai/Desktop/qifei
 # 创建部署目录
 ssh qifei-prod "mkdir -p /home/ubuntu/qifei"
 
-# 同步项目文件
-rsync -avz --progress \
+# 打包（排除无关目录）
+tar czf /tmp/qifei.tar.gz \
     --exclude 'node_modules' \
     --exclude '.git' \
     --exclude 'dist' \
@@ -75,10 +75,14 @@ rsync -avz --progress \
     --exclude 'mp4' \
     --exclude 'pic' \
     --exclude 'ssh' \
-    ./ qifei-prod:/home/ubuntu/qifei/
+    .
 
-# 上传环境配置
+# 上传压缩包与环境配置
+scp /tmp/qifei.tar.gz qifei-prod:/home/ubuntu/qifei/
 scp .env.production qifei-prod:/home/ubuntu/qifei/.env
+
+# 服务器解压
+ssh qifei-prod "cd /home/ubuntu/qifei && tar xzf qifei.tar.gz"
 ```
 
 #### 3. 启动服务
@@ -91,13 +95,13 @@ ssh qifei-prod
 cd /home/ubuntu/qifei
 
 # 启动所有服务（首次启动会自动构建镜像，需要等待几分钟）
-docker-compose up -d --build
+sudo docker-compose up -d --build
 
 # 查看启动状态
-docker-compose ps
+sudo docker-compose ps
 
 # 查看实时日志
-docker-compose logs -f
+sudo docker-compose logs -f
 ```
 
 按 `Ctrl+C` 退出日志查看
@@ -106,9 +110,8 @@ docker-compose logs -f
 
 ```bash
 # 在服务器上执行（确保还在 /home/ubuntu/qifei 目录）
-docker-compose exec backend npx prisma migrate deploy
-docker-compose exec backend npx prisma db seed
-docker-compose exec backend npm run create-admin
+sudo docker-compose exec -T backend npx prisma db push
+sudo docker-compose exec -T backend npx prisma db seed
 ```
 
 ## 访问应用
@@ -124,34 +127,34 @@ docker-compose exec backend npm run create-admin
 ### 查看服务状态
 
 ```bash
-ssh qifei-prod "cd /home/ubuntu/qifei && docker-compose ps"
+ssh qifei-prod "cd /home/ubuntu/qifei && sudo docker-compose ps"
 ```
 
 ### 查看日志
 
 ```bash
 # 查看所有服务日志
-ssh qifei-prod "cd /home/ubuntu/qifei && docker-compose logs -f"
+ssh qifei-prod "cd /home/ubuntu/qifei && sudo docker-compose logs -f"
 
 # 查看特定服务日志
-ssh qifei-prod "cd /home/ubuntu/qifei && docker-compose logs -f backend"
-ssh qifei-prod "cd /home/ubuntu/qifei && docker-compose logs -f frontend"
+ssh qifei-prod "cd /home/ubuntu/qifei && sudo docker-compose logs -f backend"
+ssh qifei-prod "cd /home/ubuntu/qifei && sudo docker-compose logs -f frontend"
 ```
 
 ### 重启服务
 
 ```bash
 # 重启所有服务
-ssh qifei-prod "cd /home/ubuntu/qifei && docker-compose restart"
+ssh qifei-prod "cd /home/ubuntu/qifei && sudo docker-compose restart"
 
 # 重启特定服务
-ssh qifei-prod "cd /home/ubuntu/qifei && docker-compose restart backend"
+ssh qifei-prod "cd /home/ubuntu/qifei && sudo docker-compose restart backend"
 ```
 
 ### 停止服务
 
 ```bash
-ssh qifei-prod "cd /home/ubuntu/qifei && docker-compose down"
+ssh qifei-prod "cd /home/ubuntu/qifei && sudo docker-compose down"
 ```
 
 ### 更新代码并重新部署
@@ -159,14 +162,23 @@ ssh qifei-prod "cd /home/ubuntu/qifei && docker-compose down"
 ```bash
 cd /Users/foxai/Desktop/qifei
 
-# 同步最新代码
-rsync -avz --progress \
+# 重新打包上传
+tar czf /tmp/qifei.tar.gz \
     --exclude 'node_modules' \
     --exclude '.git' \
-    ./ qifei-prod:/home/ubuntu/qifei/
+    --exclude 'dist' \
+    --exclude 'build' \
+    --exclude '.env' \
+    --exclude '*.log' \
+    --exclude 'mp4' \
+    --exclude 'pic' \
+    --exclude 'ssh' \
+    .
+scp /tmp/qifei.tar.gz qifei-prod:/home/ubuntu/qifei/
+ssh qifei-prod "cd /home/ubuntu/qifei && tar xzf qifei.tar.gz"
 
 # 重新构建并启动
-ssh qifei-prod "cd /home/ubuntu/qifei && docker-compose up -d --build"
+ssh qifei-prod "cd /home/ubuntu/qifei && sudo docker-compose up -d --build"
 ```
 
 ## 故障排查
@@ -175,7 +187,7 @@ ssh qifei-prod "cd /home/ubuntu/qifei && docker-compose up -d --build"
 
 ```bash
 # 查看详细日志
-ssh qifei-prod "cd /home/ubuntu/qifei && docker-compose logs"
+ssh qifei-prod "cd /home/ubuntu/qifei && sudo docker-compose logs"
 
 # 检查端口占用
 ssh qifei-prod "sudo netstat -tulpn | grep -E ':(80|443|4000|8080|5432|6379)'"
@@ -185,17 +197,17 @@ ssh qifei-prod "sudo netstat -tulpn | grep -E ':(80|443|4000|8080|5432|6379)'"
 
 ```bash
 # 检查数据库容器状态
-ssh qifei-prod "cd /home/ubuntu/qifei && docker-compose ps db"
+ssh qifei-prod "cd /home/ubuntu/qifei && sudo docker-compose ps db"
 
 # 查看数据库日志
-ssh qifei-prod "cd /home/ubuntu/qifei && docker-compose logs db"
+ssh qifei-prod "cd /home/ubuntu/qifei && sudo docker-compose logs db"
 ```
 
 ### 3. 前端无法访问后端
 
 ```bash
 # 检查后端是否运行
-ssh qifei-prod "cd /home/ubuntu/qifei && docker-compose ps backend"
+ssh qifei-prod "cd /home/ubuntu/qifei && sudo docker-compose ps backend"
 
 # 测试后端API
 ssh qifei-prod "curl http://localhost:4000/health"
@@ -204,8 +216,8 @@ ssh qifei-prod "curl http://localhost:4000/health"
 ### 4. 完全重置（慎用，会删除所有数据）
 
 ```bash
-ssh qifei-prod "cd /home/ubuntu/qifei && docker-compose down -v"
-ssh qifei-prod "cd /home/ubuntu/qifei && docker-compose up -d --build"
+ssh qifei-prod "cd /home/ubuntu/qifei && sudo docker-compose down -v"
+ssh qifei-prod "cd /home/ubuntu/qifei && sudo docker-compose up -d --build"
 ```
 
 ## 安全建议
@@ -234,7 +246,7 @@ EOF
 
 ```bash
 # 备份数据库
-ssh qifei-prod "cd /home/ubuntu/qifei && docker-compose exec -T db pg_dump -U postgres aerospace > backup_$(date +%Y%m%d_%H%M%S).sql"
+ssh qifei-prod "cd /home/ubuntu/qifei && sudo docker-compose exec -T db pg_dump -U postgres aerospace > backup_$(date +%Y%m%d_%H%M%S).sql"
 
 # 下载备份到本地
 scp qifei-prod:/home/ubuntu/qifei/backup_*.sql ~/backups/
