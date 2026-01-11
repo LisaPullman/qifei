@@ -220,10 +220,10 @@ const Shop = () => {
       {cart.length > 0 && (
         <Link
           to="/cart"
-          className="fixed bottom-8 right-8 w-16 h-16 bg-gradient-to-r from-cyan-500 to-purple-500 rounded-full flex items-center justify-center shadow-lg hover:scale-110 transition-transform z-50"
+          className="fixed bottom-4 right-4 md:bottom-8 md:right-8 w-12 h-12 md:w-16 md:h-16 bg-gradient-to-r from-cyan-500 to-purple-500 rounded-full flex items-center justify-center shadow-lg hover:scale-110 transition-transform z-50"
         >
-          <ShoppingCart className="w-6 h-6 text-white" />
-          <span className="absolute -top-1 -right-1 w-6 h-6 bg-red-500 rounded-full text-white text-xs flex items-center justify-center font-bold">
+          <ShoppingCart className="w-5 h-5 md:w-6 md:h-6 text-white" />
+          <span className="absolute -top-1 -right-1 w-5 h-5 md:w-6 md:h-6 bg-red-500 rounded-full text-white text-[10px] md:text-xs flex items-center justify-center font-bold">
             {cart.length}
           </span>
         </Link>

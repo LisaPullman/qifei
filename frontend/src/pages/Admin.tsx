@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ShoppingBag,
   Settings,
@@ -25,6 +25,13 @@ const Admin = () => {
   const { t } = useLanguage();
   const [activeTab, setActiveTab] = useState<'pilot' | 'shop'>('pilot');
   const [sidebarOpen, setSidebarOpen] = useState(true);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (window.innerWidth < 768) {
+      setSidebarOpen(false);
+    }
+  }, []);
 
   const menuItems = [
     {
@@ -208,7 +215,7 @@ const Admin = () => {
     <div className="min-h-screen bg-[#0a0a1a]">
       {/* Header */}
       <header className="glass-effect border-b border-gray-800 fixed top-0 left-0 right-0 z-40">
-        <div className="container mx-auto px-4 h-20 flex items-center justify-between">
+        <div className="container mx-auto px-3 md:px-4 h-16 md:h-20 flex items-center justify-between">
           <div className="flex items-center gap-4">
             <button
               onClick={() => setSidebarOpen(!sidebarOpen)}
@@ -217,12 +224,12 @@ const Admin = () => {
               {sidebarOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
             <Link to="/" className="flex items-center gap-3 group">
-              <div className="relative w-14 h-14 overflow-hidden rounded-xl ring-3 ring-cyan-400/40 shadow-[0_0_20px_rgba(6,182,212,0.4)] transition-all duration-300 group-hover:shadow-[0_0_35px_rgba(6,182,212,0.7)] group-hover:ring-cyan-400/70 group-hover:scale-105">
+              <div className="relative w-12 h-12 md:w-14 md:h-14 overflow-hidden rounded-xl ring-3 ring-cyan-400/40 shadow-[0_0_20px_rgba(6,182,212,0.4)] transition-all duration-300 group-hover:shadow-[0_0_35px_rgba(6,182,212,0.7)] group-hover:ring-cyan-400/70 group-hover:scale-105">
                 <img src={logo} alt="Qifei Logo" className="w-full h-full object-cover" />
                 <div className="absolute inset-0 bg-gradient-to-br from-cyan-400/20 to-purple-400/20 pointer-events-none" />
               </div>
               <div>
-                <h1 className="text-lg font-bold gradient-text">
+                <h1 className="text-base md:text-lg font-bold gradient-text">
                   {t('后台管理系统', 'Admin System')}
                 </h1>
                 <p className="text-xs text-gray-400">
@@ -248,10 +255,10 @@ const Admin = () => {
         </div>
       </header>
 
-      <div className="flex pt-16">
+      <div className="flex pt-16 md:pt-20">
         {/* Sidebar */}
         {sidebarOpen && (
-          <aside className="w-64 fixed left-0 top-16 bottom-0 glass-effect border-r border-gray-800 overflow-y-auto">
+          <aside className="w-64 fixed left-0 top-16 md:top-20 bottom-0 glass-effect border-r border-gray-800 overflow-y-auto z-40">
             <nav className="p-4 space-y-2">
               {menuItems.map((item) => (
                 <button
@@ -272,7 +279,7 @@ const Admin = () => {
         )}
 
         {/* Main Content */}
-        <main className={`flex-1 p-8 transition-all ${sidebarOpen ? 'ml-64' : 'ml-0'}`}>
+        <main className={`flex-1 p-4 md:p-8 transition-all ${sidebarOpen ? 'md:ml-64' : 'md:ml-0'}`}>
           {/* 明星机长档案管理 */}
           {activeTab === 'pilot' && <PilotAssistant />}
 
