@@ -1,0 +1,20 @@
+
+> backend@1.0.0 dev
+> ts-node-dev --respawn --transpile-only src/index.ts
+
+[INFO] 21:58:46 ts-node-dev ver. 2.0.0 (using ts-node ver. 10.9.2, typescript ver. 5.9.3)
+[dotenv@17.2.3] injecting env (14) from .env -- tip: ⚙️  suppress all logs with { quiet: true }
+prisma:query SELECT "public"."users"."id", "public"."users"."phone", "public"."users"."email", "public"."users"."password_hash", "public"."users"."name", "public"."users"."role"::text, "public"."users"."created_at", "public"."users"."updated_at" FROM "public"."users" WHERE ("public"."users"."phone" = $1 AND 1=1) LIMIT $2 OFFSET $3
+prisma:error 
+Invalid `prisma.user.findUnique()` invocation in
+/Users/foxai/Desktop/qifei/backend/src/services/adminBootstrap.ts:10:45
+
+   7 
+   8 export const ensureDefaultAdmin = async () => {
+   9   try {
+→ 10     const existingAdmin = await prisma.user.findUnique(
+The table `public.users` does not exist in the current database.
+2026-01-21 21:58:46 [[33mwarn[39m]: Failed to ensure default admin user {"environment":"development","service":"qifei-backend","error":{"name":"PrismaClientKnownRequestError","code":"P2021","clientVersion":"5.22.0","meta":{"modelName":"User","table":"public.users"}}}
+API server running on port 4000
+Environment: development
+prisma:error Error in PostgreSQL connection: Error { kind: Db, cause: Some(DbError { severity: "FATAL", parsed_severity: Some(Fatal), code: SqlState(E57P01), message: "terminating connection due to administrator command", detail: None, hint: None, position: None, where_: None, schema: None, table: None, column: None, datatype: None, constraint: None, file: Some("postgres.c"), line: Some(3197), routine: Some("ProcessInterrupts") }) }
