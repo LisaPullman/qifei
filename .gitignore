@@ -2,7 +2,6 @@ node_modules
 **/node_modules
 .env
 .env.*
-./mobile-clone/*
 !.env.example
 dist
 build
@@ -27,3 +26,6 @@ pic/起飞图片/
 # 大的 JPG 文件
 frontend/src/assets/aircraft/j-16.jpg
 frontend/src/assets/news/suzhou-broadcast.jpg
+
+# 忽略 mobile-clone 目录下的所有文件
+mobile-clone/
