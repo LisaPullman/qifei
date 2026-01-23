@@ -28,3 +28,4 @@ modules by path ./src/ 259 KiB 34 modules
 ./App.tsx 2.08 KiB [built] [code generated]
 ./app.json 61 bytes [built] [code generated]
 webpack 5.104.1 compiled successfully in 1167 ms
+<i> [webpack-dev-server] Gracefully shutting down. To force exit, press ^C again. Please wait...

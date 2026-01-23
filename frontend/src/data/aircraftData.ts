@@ -455,27 +455,7 @@ export const sampleProducts = [
   }
 ];
 
-// 新闻数据
-export const sampleNews = [
-  {
-    id: 1,
-    title: "起飞航空航天荣获2024年度优秀教育机构称号",
-    date: "2024-12-20",
-    author: "宣传部",
-    description: "在近日举行的教育行业年度评选中，起飞航空航天凭借优质的教学服务和良好的口碑...",
-    coverImage: "https://images.unsplash.com/photo-1524178232363-1fb2b075b655?w=400&q=80",
-    views: 3421
-  },
-  {
-    id: 2,
-    title: "2025年春季课程开始报名",
-    date: "2024-12-15",
-    author: "课程部",
-    description: "新学期新课程，我们特别推出了无人机编程、航天科技等热门课程，快来报名吧！",
-    coverImage: "https://images.unsplash.com/photo-1503676260728-1c00da094a0b?w=400&q=80",
-    views: 5123
-  }
-];
+const qifeibaoUrl = import.meta.env.VITE_QIFEIBAO_URL || 'http://43.143.108.114:3001';
 
 // 导航菜单
 export const navMenu = [
@@ -484,7 +464,7 @@ export const navMenu = [
   { name: "科普中心", path: "/science" },
   { name: "赛事中心", path: "/competitions" },
   { name: "周边商城", path: "/shop" },
-  { name: "新闻动态", path: "/news" },
+  { name: "起飞宝", path: qifeibaoUrl, external: true },
   { name: "互动游戏", path: "/games" },
   { name: "后台管理", path: "/admin/pilots" }
 ];

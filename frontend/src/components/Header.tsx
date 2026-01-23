@@ -14,7 +14,7 @@ const NAV_TRANSLATIONS: Record<string, { zh: string; en: string }> = {
   "科普中心": { zh: "科普中心", en: "Science" },
   "赛事中心": { zh: "赛事中心", en: "Competitions" },
   "周边商城": { zh: "周边商城", en: "Shop" },
-  "新闻动态": { zh: "新闻动态", en: "News" },
+  "起飞宝": { zh: "起飞宝", en: "QifeiBao" },
   "互动游戏": { zh: "互动游戏", en: "Games" },
   "后台管理": { zh: "后台管理", en: "Admin" },
   "家长中心": { zh: "家长中心", en: "Parents" },
@@ -117,13 +117,25 @@ const Header = () => {
         {/* Desktop Navigation */}
         <nav className="hidden md:flex items-center gap-1">
           {navItems.map((item) => (
-            <Link
-              key={item.path}
-              to={item.path}
-              className={`nav-link ${isActive(item.path) ? 'active' : ''}`}
-            >
-              {item.displayName}
-            </Link>
+            item.external ? (
+              <a
+                key={item.path}
+                href={item.path}
+                target="_blank"
+                rel="noreferrer"
+                className="nav-link"
+              >
+                {item.displayName}
+              </a>
+            ) : (
+              <Link
+                key={item.path}
+                to={item.path}
+                className={`nav-link ${isActive(item.path) ? 'active' : ''}`}
+              >
+                {item.displayName}
+              </Link>
+            )
           ))}
         </nav>
 
@@ -179,13 +191,25 @@ const Header = () => {
         <div className="md:hidden glass-effect mt-4 mx-4 rounded-xl overflow-hidden animate-in slide-in-from-top-2 duration-200">
           <nav className="flex flex-col p-4">
             {navItems.map((item) => (
-              <Link
-                key={item.path}
-                to={item.path}
-                className={`nav-link py-3 border-b border-gray-800 last:border-0 ${isActive(item.path) ? 'active' : ''}`}
-              >
-                {item.displayName}
-              </Link>
+              item.external ? (
+                <a
+                  key={item.path}
+                  href={item.path}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="nav-link py-3 border-b border-gray-800 last:border-0"
+                >
+                  {item.displayName}
+                </a>
+              ) : (
+                <Link
+                  key={item.path}
+                  to={item.path}
+                  className={`nav-link py-3 border-b border-gray-800 last:border-0 ${isActive(item.path) ? 'active' : ''}`}
+                >
+                  {item.displayName}
+                </Link>
+              )
             ))}
             <div className="flex flex-col gap-3 mt-4 pt-4 border-t border-gray-800">
               <button

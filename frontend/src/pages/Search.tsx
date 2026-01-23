@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Search, X, FileText, Package, Trophy, Newspaper } from 'lucide-react';
+import { Search, X, FileText, Package, Trophy } from 'lucide-react';
 import Breadcrumb from '../components/Breadcrumb';
 import { useNavigate } from 'react-router-dom';
 
@@ -8,6 +8,7 @@ import { api } from '../services/api';
 import { useDebounce } from '../hooks/useDebounce';
 
 const SearchPage = () => {
+  const qifeibaoUrl = import.meta.env.VITE_QIFEIBAO_URL || 'http://43.143.108.114:3001';
   const [query, setQuery] = useState('');
   const [debouncedQuery] = useDebounce(query, 300);
   const [selectedType, setSelectedType] = useState('ALL');
@@ -19,7 +20,6 @@ const SearchPage = () => {
   const filterTypes = [
     { id: 'ALL', name: '全部', icon: <Search className="w-4 h-4" /> },
     { id: 'course', name: '课程', icon: <FileText className="w-4 h-4" /> },
-    { id: 'news', name: '新闻', icon: <Newspaper className="w-4 h-4" /> },
     { id: 'product', name: '商品', icon: <Package className="w-4 h-4" /> },
     { id: 'competition', name: '赛事', icon: <Trophy className="w-4 h-4" /> }
   ];
@@ -53,8 +53,6 @@ const SearchPage = () => {
     switch (type) {
       case 'course':
         return <FileText className="w-5 h-5 text-cyan-400" />;
-      case 'news':
-        return <Newspaper className="w-5 h-5 text-purple-400" />;
       case 'product':
         return <Package className="w-5 h-5 text-orange-400" />;
       case 'competition':
@@ -69,9 +67,6 @@ const SearchPage = () => {
       case 'course':
         navigate('/courses');
         break;
-      case 'news':
-        navigate(`/news/${result.id}`);
-        break;
       case 'product':
         navigate('/shop');
         break;
@@ -79,7 +74,10 @@ const SearchPage = () => {
         navigate('/competitions');
         break;
       case 'activity':
-        navigate('/news');
+        navigate('/activities');
+        break;
+      case 'news':
+        window.open(qifeibaoUrl, '_blank', 'noreferrer');
         break;
     }
   };
@@ -88,7 +86,7 @@ const SearchPage = () => {
     <div className="min-h-screen">
       <Breadcrumb
         title="搜索"
-        description={query ? `搜索结果: "${query}"` : '搜索课程、新闻、商品和赛事'}
+        description={query ? `搜索结果: "${query}"` : '搜索课程、商品和赛事'}
       />
 
       <div className="container mx-auto px-4 py-12">
@@ -99,7 +97,7 @@ const SearchPage = () => {
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="搜索课程、新闻、商品、赛事..."
+              placeholder="搜索课程、商品、赛事..."
               className="w-full pl-14 pr-12 py-4 bg-white/5 border border-gray-700 rounded-xl focus:outline-none focus:border-cyan-400 text-white placeholder-gray-500 text-lg"
               autoFocus
             />

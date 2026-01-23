@@ -24,8 +24,6 @@ const Competitions = lazy(() => import('./pages/Competitions'));
 const CompetitionDetail = lazy(() => import('./pages/CompetitionDetail'));
 const Shop = lazy(() => import('./pages/Shop'));
 const Auth = lazy(() => import('./pages/Auth'));
-const News = lazy(() => import('./pages/News'));
-const NewsDetail = lazy(() => import('./pages/NewsDetail'));
 const Activities = lazy(() => import('./pages/Activities'));
 const ActivityDetail = lazy(() => import('./pages/ActivityDetail'));
 const Help = lazy(() => import('./pages/Help'));
@@ -114,8 +112,6 @@ function App() {
                     <Route path="/competitions/:id" element={<CompetitionDetail />} />
                     <Route path="/shop" element={<Shop />} />
                     <Route path="/cart" element={<Cart />} />
-                    <Route path="/news" element={<News />} />
-                    <Route path="/news/:id" element={<NewsDetail />} />
                     <Route path="/activities" element={<Activities />} />
                     <Route path="/activities/:id" element={<ActivityDetail />} />
                     <Route path="/learning" element={<LearningCenter />} />

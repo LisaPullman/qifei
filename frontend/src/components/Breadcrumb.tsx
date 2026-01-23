@@ -16,7 +16,6 @@ const Breadcrumb = ({ title, description }: BreadcrumbProps) => {
     '/science': '科普中心',
     '/competitions': '赛事中心',
     '/shop': '周边商城',
-    '/news': '新闻动态',
     '/auth': '登录注册',
     '/help': '帮助中心',
     '/contact': '联系我们'

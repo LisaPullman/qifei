@@ -34,7 +34,7 @@ const Footer = () => {
   ], [t]);
 
   const resources = useMemo(() => [
-    { name: t('新闻动态', 'News'), path: '/news' },
+    { name: t('起飞宝', 'QifeiBao'), path: import.meta.env.VITE_QIFEIBAO_URL || 'http://43.143.108.114:3001', external: true },
     { name: t('学员风采', 'Students'), path: '/students' },
     { name: t('合作伙伴', 'Partners'), path: '/partners' },
     { name: t('加入我们', 'Careers'), path: '/careers' },
@@ -102,10 +102,22 @@ const Footer = () => {
             <ul className="space-y-3">
               {resources.map((link) => (
                 <li key={link.path}>
-                  <Link to={link.path} className="text-gray-400 hover:text-cyan-400 transition-colors text-sm inline-flex items-center gap-2 group">
-                    <span className="w-1 h-1 bg-cyan-400 rounded-full opacity-0 group-hover:opacity-100 transition-opacity" />
-                    {link.name}
-                  </Link>
+                  {link.external ? (
+                    <a
+                      href={link.path}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-gray-400 hover:text-cyan-400 transition-colors text-sm inline-flex items-center gap-2 group"
+                    >
+                      <span className="w-1 h-1 bg-cyan-400 rounded-full opacity-0 group-hover:opacity-100 transition-opacity" />
+                      {link.name}
+                    </a>
+                  ) : (
+                    <Link to={link.path} className="text-gray-400 hover:text-cyan-400 transition-colors text-sm inline-flex items-center gap-2 group">
+                      <span className="w-1 h-1 bg-cyan-400 rounded-full opacity-0 group-hover:opacity-100 transition-opacity" />
+                      {link.name}
+                    </Link>
+                  )}
                 </li>
               ))}
             </ul>
