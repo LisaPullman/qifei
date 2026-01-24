@@ -93,7 +93,7 @@ const Header = () => {
   return (
     <header
       className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${isScrolled
-        ? 'glass-effect py-3'
+        ? 'glass-effect py-3 shadow-lg'
         : 'bg-transparent py-5'
         }`}
     >
@@ -115,7 +115,7 @@ const Header = () => {
         </Link>
 
         {/* Desktop Navigation */}
-        <nav className="hidden md:flex items-center gap-1">
+        <nav className="hidden lg:flex items-center gap-1">
           {navItems.map((item) => (
             item.external ? (
               <a
@@ -140,36 +140,37 @@ const Header = () => {
         </nav>
 
         {/* Action Buttons */}
-        <div className="hidden md:flex items-center gap-4">
+        <div className="hidden md:flex items-center gap-3">
           <button
             onClick={toggleLanguage}
-            className="p-2 text-gray-300 hover:text-white transition-colors flex items-center gap-1"
+            className="p-2.5 text-gray-300 hover:text-white transition-colors flex items-center gap-1.5 rounded-lg hover:bg-white/5 cursor-pointer"
             title="Switch Language"
+            aria-label="Switch Language"
           >
             <Globe className="w-5 h-5" />
-            <span className="text-xs">{language === 'zh' ? 'EN' : '中文'}</span>
+            <span className="text-xs font-medium">{language === 'zh' ? 'EN' : '中文'}</span>
           </button>
 
-          <Link to="/notifications" className="relative p-2 text-gray-300 hover:text-white transition-colors">
+          <Link to="/notifications" className="relative p-2.5 text-gray-300 hover:text-white transition-colors rounded-lg hover:bg-white/5 cursor-pointer" aria-label="Notifications">
             <Bell className="w-5 h-5" />
             {unreadCount > 0 && (
-              <span className="absolute -top-1 -right-1 w-5 h-5 bg-red-500 rounded-full text-white text-xs flex items-center justify-center">
-                {unreadCount}
+              <span className="absolute -top-1 -right-1 w-5 h-5 bg-red-500 rounded-full text-white text-xs flex items-center justify-center font-medium">
+                {unreadCount > 9 ? '9+' : unreadCount}
               </span>
             )}
           </Link>
-          <Link to="/search" className="p-2 text-gray-300 hover:text-white transition-colors">
+          <Link to="/search" className="p-2.5 text-gray-300 hover:text-white transition-colors rounded-lg hover:bg-white/5 cursor-pointer" aria-label="Search">
             <Search className="w-5 h-5" />
           </Link>
           <Link
             to="/auth"
-            className="px-5 py-2 text-sm font-medium text-gray-300 hover:text-white transition-colors"
+            className="px-5 py-2.5 text-sm font-medium text-gray-300 hover:text-white transition-colors rounded-lg hover:bg-white/5 cursor-pointer"
           >
             {t("登录", "Login")}
           </Link>
           <Link
             to="/auth"
-            className="btn-primary text-sm px-5 py-2"
+            className="btn-primary text-sm px-5 py-2.5 shadow-md hover:shadow-lg"
           >
             {t("注册", "Register")}
           </Link>
@@ -177,18 +178,18 @@ const Header = () => {
 
         {/* Mobile Menu Button */}
         <button
-          className="md:hidden text-white p-2"
+          className="lg:hidden text-white p-2.5 rounded-lg hover:bg-white/5 transition-colors cursor-pointer"
           onClick={toggleMobileMenu}
           aria-label="Toggle menu"
           aria-expanded={isMobileMenuOpen}
         >
-          {isMobileMenuOpen ? <X /> : <Menu />}
+          {isMobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
         </button>
       </div>
 
       {/* Mobile Menu */}
       {isMobileMenuOpen && (
-        <div className="md:hidden glass-effect mt-4 mx-4 rounded-xl overflow-hidden animate-in slide-in-from-top-2 duration-200">
+        <div className="lg:hidden glass-effect mt-4 mx-4 rounded-xl overflow-hidden animate-in slide-in-from-top-2 duration-200 shadow-2xl">
           <nav className="flex flex-col p-4">
             {navItems.map((item) => (
               item.external ? (
@@ -197,7 +198,7 @@ const Header = () => {
                   href={item.path}
                   target="_blank"
                   rel="noreferrer"
-                  className="nav-link py-3 border-b border-gray-800 last:border-0"
+                  className="nav-link py-3.5 border-b border-gray-800 last:border-0 cursor-pointer"
                 >
                   {item.displayName}
                 </a>
@@ -205,7 +206,7 @@ const Header = () => {
                 <Link
                   key={item.path}
                   to={item.path}
-                  className={`nav-link py-3 border-b border-gray-800 last:border-0 ${isActive(item.path) ? 'active' : ''}`}
+                  className={`nav-link py-3.5 border-b border-gray-800 last:border-0 ${isActive(item.path) ? 'active' : ''} cursor-pointer`}
                 >
                   {item.displayName}
                 </Link>
@@ -214,20 +215,20 @@ const Header = () => {
             <div className="flex flex-col gap-3 mt-4 pt-4 border-t border-gray-800">
               <button
                 onClick={toggleLanguage}
-                className="w-full py-2 text-gray-300 hover:text-white transition-colors flex items-center justify-center gap-2"
+                className="w-full py-2.5 text-gray-300 hover:text-white transition-colors flex items-center justify-center gap-2 rounded-lg hover:bg-white/5 cursor-pointer"
               >
                 <Globe className="w-5 h-5" />
-                <span>{language === 'zh' ? 'Switch to English' : '切换到中文'}</span>
+                <span className="font-medium">{language === 'zh' ? 'Switch to English' : '切换到中文'}</span>
               </button>
               <Link
                 to="/auth"
-                className="w-full py-2 text-gray-300 hover:text-white transition-colors text-center"
+                className="w-full py-2.5 text-gray-300 hover:text-white transition-colors text-center rounded-lg hover:bg-white/5 cursor-pointer"
               >
                 {t("登录", "Login")}
               </Link>
               <Link
                 to="/auth"
-                className="btn-primary w-full py-2 text-center"
+                className="btn-primary w-full py-2.5 text-center shadow-md"
               >
                 {t("注册", "Register")}
               </Link>

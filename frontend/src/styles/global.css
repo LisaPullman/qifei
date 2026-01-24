@@ -176,11 +176,23 @@ video {
   }
 }
 
-/* 工具类 */
+/* 工具类 - 优化的玻璃态效果 */
 .glass-effect {
-  background: var(--glass-bg);
+  background: rgba(255, 255, 255, 0.08);
   backdrop-filter: blur(20px);
-  border: 1px solid var(--glass-border);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+/* 改进：更好的光标指针 */
+.glass-effect.interactive {
+  cursor: pointer;
+}
+
+.glass-effect.interactive:hover {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.24);
 }
 
 .gradient-text {
@@ -268,12 +280,13 @@ video {
   line-height: 1;
 }
 
-/* 飞机卡片样式 */
+/* 飞机卡片样式 - 优化悬停效果 */
 .aircraft-card {
   position: relative;
   overflow: hidden;
   border-radius: 20px;
-  transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+  cursor: pointer;
+  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.3s ease;
 }
 
 .aircraft-card::before {
@@ -285,6 +298,7 @@ video {
   height: 100%;
   background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
   transition: left 0.5s;
+  pointer-events: none;
 }
 
 .aircraft-card:hover::before {
@@ -292,8 +306,9 @@ video {
 }
 
 .aircraft-card:hover {
-  transform: translateY(-10px) scale(1.02);
-  box-shadow: 0 25px 50px -12px rgba(80, 209, 255, 0.25);
+  transform: translateY(-8px);
+  box-shadow: 0 20px 40px -12px rgba(80, 209, 255, 0.3);
+  border-color: rgba(80, 209, 255, 0.4);
 }
 
 /* 英雄区域 */
@@ -339,7 +354,7 @@ video {
   animation: float 10s infinite;
 }
 
-/* 按钮样式 */
+/* 按钮样式 - 改进的悬停效果 */
 .btn-primary {
   position: relative;
   padding: 14px 32px;
@@ -351,7 +366,13 @@ video {
   font-size: 16px;
   cursor: pointer;
   overflow: hidden;
-  transition: all 0.3s;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  min-width: 120px;
 }
 
 .btn-primary::before {
@@ -363,6 +384,7 @@ video {
   height: 100%;
   background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.3), transparent);
   transition: left 0.5s;
+  pointer-events: none;
 }
 
 .btn-primary:hover::before {
@@ -372,6 +394,58 @@ video {
 .btn-primary:hover {
   transform: translateY(-2px);
   box-shadow: 0 12px 30px rgba(255, 122, 69, 0.35);
+}
+
+.btn-primary:active {
+  transform: translateY(0);
+}
+
+/* 按钮可访问性优化 */
+.btn-primary:focus-visible {
+  outline: 2px solid var(--focus-visible);
+  outline-offset: 2px;
+}
+
+.btn-primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none !important;
+}
+
+/* 次要按钮样式 */
+.btn-secondary {
+  position: relative;
+  padding: 12px 28px;
+  background: transparent;
+  border: 2px solid rgba(80, 209, 255, 0.5);
+  border-radius: 50px;
+  color: var(--accent-sky);
+  font-weight: 600;
+  font-size: 16px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  min-width: 120px;
+}
+
+.btn-secondary:hover {
+  background: rgba(80, 209, 255, 0.1);
+  border-color: rgba(80, 209, 255, 0.8);
+  color: white;
+  transform: translateY(-2px);
+}
+
+.btn-secondary:active {
+  transform: translateY(0);
+}
+
+.btn-secondary:focus-visible {
+  outline: 2px solid var(--focus-visible);
+  outline-offset: 2px;
 }
 
 /* 统计数字动画 */
@@ -416,13 +490,14 @@ video {
   animation: slide-up 0.5s ease-out;
 }
 
-/* 导航栏样式 */
+/* 导航栏样式 - 优化悬停和激活状态 */
 .nav-link {
   position: relative;
   color: var(--text-secondary);
   text-decoration: none;
   padding: 8px 16px;
-  transition: color 0.3s;
+  cursor: pointer;
+  transition: color 0.2s ease;
 }
 
 .nav-link::after {
@@ -433,13 +508,13 @@ video {
   width: 0;
   height: 2px;
   background: var(--accent-sky);
-  transition: all 0.3s;
+  transition: width 0.3s ease, transform 0.3s ease;
   transform: translateX(-50%);
 }
 
 .nav-link:hover,
 .nav-link.active {
-  color: var(--accent-sky);
+  color: var(--text-primary);
 }
 
 .nav-link:hover::after,
@@ -462,19 +537,22 @@ video {
   transform: scale(1.1);
 }
 
-/* 特征卡片 */
+/* 特征卡片 - 优化悬停效果和光标 */
 .feature-card {
   padding: 2rem;
   border-radius: 16px;
   background: var(--glass-bg);
   backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   border: 1px solid var(--glass-border);
-  transition: all 0.3s;
+  cursor: pointer;
+  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .feature-card:hover {
   transform: translateY(-5px);
-  border-color: var(--accent-sky);
+  border-color: rgba(80, 209, 255, 0.5);
+  box-shadow: 0 10px 30px rgba(80, 209, 255, 0.2);
 }
 
 /* 滚动显示动画 */
@@ -553,6 +631,88 @@ video {
 
   .aircraft-card:active {
     transform: scale(0.98);
+  }
+
+  /* 移动端按钮优化 */
+  .btn-primary,
+  .btn-secondary {
+    min-height: 48px;
+    padding: 14px 24px;
+    font-size: 16px; /* 防止iOS缩放 */
+  }
+
+  /* 移动端触摸反馈 */
+  .interactive {
+    -webkit-tap-highlight-color: rgba(80, 209, 255, 0.3);
+  }
+
+  .interactive:active {
+    transform: scale(0.98);
+    opacity: 0.9;
+  }
+
+  /* 移动端滚动性能优化 */
+  * {
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* 移动端字体大小调整 */
+  body {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  /* 移动端响应式间距 */
+  .container {
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
+
+  /* 移动端Hero区域优化 */
+  .hero-section h1 {
+    font-size: 2.5rem !important;
+    line-height: 1.1 !important;
+  }
+
+  .hero-section p {
+    font-size: 1.125rem !important;
+  }
+
+  /* 移动端卡片间距 */
+  .aircraft-card {
+    margin-bottom: 1rem;
+  }
+
+  /* 移动端滚动提示隐藏 */
+  .hero-section .scroll-indicator {
+    display: none;
+  }
+
+  /* 移动端导航优化 */
+  .mobile-menu {
+    max-height: calc(100vh - 80px);
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* 移动端触摸区域优化 */
+  .touch-target {
+    padding: 12px;
+    margin: -8px;
+  }
+
+  /* 移动端性能优化 */
+  .will-change-transform {
+    will-change: transform;
+  }
+
+  /* 移动端动画优化 */
+  @media (prefers-reduced-motion: reduce) {
+    * {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
   }
 }
 

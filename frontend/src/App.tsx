@@ -98,7 +98,10 @@ function App() {
               <ScrollToTop />
               <Header />
 
-              <main id="main-content">
+              {/* 跳转到主内容的链接 */}
+              <a href="#main-content" className="skip-to-main">跳转到主内容</a>
+
+              <main id="main-content" tabIndex={-1}>
                 <Suspense fallback={<div className="p-8 text-center text-gray-400">加载中...</div>}>
                   <Routes>
                     <Route path="/" element={<HomePage />} />
