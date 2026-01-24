@@ -455,7 +455,7 @@ export const sampleProducts = [
   }
 ];
 
-const qifeibaoUrl = import.meta.env.VITE_QIFEIBAO_URL || 'http://43.143.108.114:3001';
+const qifeibaoUrl = import.meta.env.VITE_QIFEIBAO_URL || 'http://43.143.108.114/qifeibao';
 
 // 导航菜单
 export const navMenu = [

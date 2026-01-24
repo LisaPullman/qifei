@@ -1,189 +1,193 @@
-# Qifei 单机部署记录（含 mobile-clone）
+# 部署记录 (Qifei)
 
-日期：2026-01-22
-服务器：`43.143.108.114`
-部署目录：`/opt/qifei`
+日期: 2026-01-24
+服务器: 43.143.108.114 (Ubuntu 24.04)
 
-## 环境链接规则（本地/服务器）
+## 目标
+- 配置 SSH 免密登录 (root)
+- 服务器安装 Docker + Compose
+- 配置 Docker 镜像加速 (Tencent)
+- 同步代码到服务器并使用 docker-compose 部署
+- 启用 Nginx 反向代理
 
-为避免线上指向本地地址，必须按环境区分链接：
+## 1) SSH 免密登录 (root)
+本地使用私钥: `SSH/foxai.pem`
 
-- 本地环境（开发/测试）：使用本地链接（`localhost`/`127.0.0.1`），便于调试。
-- 服务器环境（生产）：使用公网链接（本机公网 IP 或域名）。
+已执行:
+- 将公钥写入服务器 `/root/.ssh/authorized_keys`
+- 开启 SSH root key 登录:
+  - `PermitRootLogin prohibit-password`
+  - `PubkeyAuthentication yes`
 
-建议统一用环境变量控制（示例）：
-
-- 本地 `.env` / `frontend/.env`  
-  - `VITE_API_BASE_URL=http://localhost:4000/api/v1`  
-  - `VITE_QIFEIBAO_URL=http://localhost:3001`
-- 服务器 `/opt/qifei/.env`（或 `.env.production`）  
-  - `VITE_API_BASE_URL=http://43.143.108.114:4000/api/v1`  
-  - `VITE_QIFEIBAO_URL=http://43.143.108.114:3001`
-
-如需本地测试线上环境，显式替换为公网地址即可；但**发布前务必恢复为上述规则**。
-
-## 1. SSH 免密登录（root）
-
-本地准备私钥（来自 `SSH/qifei.pem`）：
-
-```bash
-mkdir -p ~/.ssh
-chmod 700 ~/.ssh
-cp /Users/foxai/Desktop/qifei/SSH/qifei.pem ~/.ssh/qifei.pem
-chmod 600 ~/.ssh/qifei.pem
+本地 SSH 配置已更新 (满足 `ssh root@43.143.108.114` 直接连接):
 ```
-
-本地 SSH 配置（可选）：
-
-```ssh-config
-Host qifei-root
+Host 43.143.108.114
   HostName 43.143.108.114
   User root
-  IdentityFile ~/.ssh/qifei.pem
+  IdentityFile /Users/foxai/Desktop/qifei/SSH/foxai.pem
   IdentitiesOnly yes
+  StrictHostKeyChecking no
+  ServerAliveInterval 60
+  ServerAliveCountMax 3
 ```
 
-给 root 添加公钥（来源 `SSH/ssh.md` 里的公钥）：
-
-```bash
-ssh qifei-ubuntu "sudo mkdir -p /root/.ssh && sudo chmod 700 /root/.ssh"
-ssh qifei-ubuntu "echo 'ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQCiPJYHvPf5So9tNNvPzJy4LdUlJq8ftOt/QeHoonS4Zf5l3ERPKl3psGSrvNzGltBZc5fbcAb9kI0FBGrClVAuzo7ZVeH+sLRiXc6SizXtf3ryMFoAK5A6nC6fKy0/+TNrcpTzZz6o6BeTzbHC+R7/oqJo0m3bhKnT9yLej7/DnvNkvzxAExE5jX6UqWFFTzgw7MGCE3Zol9XpG3ZISdWdLBzStdr7ZKPk4z+r3h6j5d9SiVtZNGTOj7bda0wWew6YzeXXI2LkxMA0kWpfuP/nkIr0BRU/k4vp2RPDSYHXjWpBRACxZYkLe4YOgy1LlUWd6U8tHumyOy6R+4pi9pyd skey-huthi2b9' | sudo tee -a /root/.ssh/authorized_keys >/dev/null"
-ssh qifei-ubuntu "sudo chmod 600 /root/.ssh/authorized_keys"
+验证:
+```
+ssh root@43.143.108.114 'whoami'  # 返回 root
 ```
 
-验证：
-
-```bash
-ssh qifei-root "whoami"
+## 2) 安装项目依赖 (本地)
+```
+cd backend  && npm install
+cd ../frontend && npm install
+cd ../mobile-clone && npm install
 ```
 
-## 2. 服务器安装依赖（Docker + Compose + Git）
+备注: mobile-clone 存在 ESLint peer dependency 警告 (React Native 相关)，不影响安装。
 
-```bash
-ssh qifei-root "apt update && apt install -y docker.io docker-compose git && systemctl enable docker && systemctl start docker"
+## 3) 服务器安装 Docker / Compose + 镜像加速
+由于 Docker 官方源握手失败，改用 Ubuntu 源安装:
+```
+apt-get update
+apt-get install -y docker.io docker-compose
+systemctl enable --now docker
 ```
 
-如 Docker Hub 访问慢，配置镜像源：
-
-```bash
-ssh qifei-root "mkdir -p /etc/docker && cat > /etc/docker/daemon.json <<'JSON'
-{\"registry-mirrors\":[\"https://mirror.ccs.tencentyun.com\"]}
+配置 Tencent 镜像加速:
+```
+cat > /etc/docker/daemon.json <<'JSON'
+{
+  "registry-mirrors": [
+    "https://mirror.ccs.tencentyun.com"
+  ]
+}
 JSON
-systemctl restart docker"
+systemctl restart docker
 ```
 
-## 3. 打包上传代码
+## 4) 同步代码到服务器
+目标目录: `/home/ubuntu/qifei`
 
-本地打包：
+打包并上传 (为保证可用性，排除体积巨大的移动端平台目录):
+```
+# 本地打包
+ tar czf /tmp/qifei-deploy.tar.gz \
+   --exclude 'node_modules' \
+   --exclude '.git' \
+   --exclude 'build' \
+   --exclude '.env' \
+   --exclude '*.log' \
+   --exclude 'mp4' \
+   --exclude 'pic' \
+   --exclude 'SSH' \
+   --exclude 'scripts' \
+   --exclude 'frontend/dist' \
+   --exclude 'backend/dist' \
+   --exclude 'mobile-clone/ios' \
+   --exclude 'mobile-clone/android' \
+   --exclude 'mobile-clone/dev_tools' \
+   --exclude 'mobile-clone/screenshots' \
+   --exclude 'mobile-clone/*.pdf' \
+   .
 
-```bash
-cd /Users/foxai/Desktop/qifei
+# 上传
+scp /tmp/qifei-deploy.tar.gz root@43.143.108.114:/home/ubuntu/qifei/
 
-tar czf /tmp/qifei.tar.gz \
-  --exclude='node_modules' \
-  --exclude='.git' \
-  --exclude='dist' \
-  --exclude='build' \
-  --exclude='.env' \
-  --exclude='*.log' \
-  --exclude='mp4' \
-  --exclude='pic' \
-  --exclude='ssh' \
-  .
+# 解压并拷贝生产环境变量
+ssh root@43.143.108.114 "cd /home/ubuntu/qifei && tar xzf qifei-deploy.tar.gz"
+ssh root@43.143.108.114 "cp /home/ubuntu/qifei/.env.production /home/ubuntu/qifei/.env"
 ```
 
-上传并解压：
+说明:
+- mobile-clone 的 `ios/`, `android/`, `dev_tools/` 体积非常大，和服务器部署无关，因此排除。
+- 如需移动端打包，请在本地或专用构建机准备完整目录。
 
-```bash
-ssh qifei-root "mkdir -p /opt/qifei"
-rsync -av /tmp/qifei.tar.gz qifei-root:/opt/qifei/qifei.tar.gz
-scp /Users/foxai/Desktop/qifei/.env.production qifei-root:/opt/qifei/.env
-ssh qifei-root "cd /opt/qifei && tar xzf qifei.tar.gz"
+## 5) 启动服务 (docker-compose)
+```
+ssh root@43.143.108.114 "cd /home/ubuntu/qifei && docker-compose down || true"
+ssh root@43.143.108.114 "cd /home/ubuntu/qifei && docker-compose pull || true"
+ssh root@43.143.108.114 "cd /home/ubuntu/qifei && docker-compose up -d --build"
 ```
 
-## 4. 启动主项目（后端 + 前端 + DB + Redis）
-
-```bash
-ssh qifei-root "cd /opt/qifei && docker-compose up -d --build"
+## 6) 启用 Nginx 反向代理
+```
+ssh root@43.143.108.114 "cd /home/ubuntu/qifei && docker-compose --profile with-nginx up -d"
 ```
 
-初始化数据库：
-
-```bash
-ssh qifei-root "cd /opt/qifei && docker-compose exec -T backend npx prisma db push"
-ssh qifei-root "cd /opt/qifei && docker-compose exec -T backend npx prisma db seed"
+## 7) 服务检查
+```
+ssh root@43.143.108.114 "cd /home/ubuntu/qifei && docker-compose ps"
+ssh root@43.143.108.114 "curl -I http://localhost/"          # 200
+ssh root@43.143.108.114 "curl -I http://localhost:4000/health" # 200
 ```
 
-## 5. Nginx 反向代理
+## 访问地址
+- Web (Nginx): http://43.143.108.114
+- 前端: http://43.143.108.114:8080
+- 后端 API: http://43.143.108.114:4000/api/v1
+- mobile-clone (Web): http://43.143.108.114/qifeibao (主站同域)
+- mobile-clone (直连): http://43.143.108.114:8081
 
-本项目 `nginx/nginx.conf` 是 server 配置块，需挂载到 `/etc/nginx/conf.d/default.conf`。
-由于 docker-compose v1 在重建 nginx 时偶发 `ContainerConfig` 报错，最终使用手动容器方式：
+## 后续更新部署
+```
+# 重新打包并上传 (同上 exclude)
+scp /tmp/qifei-deploy.tar.gz root@43.143.108.114:/home/ubuntu/qifei/
+ssh root@43.143.108.114 "cd /home/ubuntu/qifei && tar xzf qifei-deploy.tar.gz"
 
-```bash
-ssh qifei-root "docker rm -f aerospace-nginx >/dev/null 2>&1 || true"
-ssh qifei-root "docker run -d --name aerospace-nginx --restart unless-stopped \
-  --network qifei_aerospace-network -p 80:80 \
-  -v /opt/qifei/nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro nginx:alpine"
+# 重新构建并启动
+ssh root@43.143.108.114 "cd /home/ubuntu/qifei && docker-compose up -d --build"
 ```
 
-## 6. 部署 mobile-clone（Web）
+## mobile-clone (Web) 部署说明
+由于仓库内缺少 `src/` 源码，无法在服务器上编译 Web 产物；改为直接使用 `mobile-clone/dist` 静态产物，通过 Nginx 容器托管。
 
-使用 Docker 的 Node 镜像进行构建：
+服务名: `mobile-clone-web` (端口 8081 -> 容器 80)
 
-```bash
-ssh qifei-root "docker run --rm -v /opt/qifei/mobile-clone:/app -w /app node:20-alpine sh -c 'npm install'"
-ssh qifei-root "docker run --rm -v /opt/qifei/mobile-clone:/app -w /app node:20-alpine sh -c 'npm run web:build'"
+启动/重建:
+```
+ssh root@43.143.108.114 "cd /home/ubuntu/qifei && docker-compose build --no-cache mobile-clone-web"
+ssh root@43.143.108.114 "cd /home/ubuntu/qifei && docker-compose up -d mobile-clone-web"
 ```
 
-启动静态服务（端口 3001）：
+## mobile-clone iOS 蓝屏问题复盘与修复 (2026-01-24)
+现象:
+- iPhone Safari/Chrome 访问 `http://43.143.108.114:8081/` 时只有蓝色背景，需缩小页面才看到登录页。
 
-```bash
-ssh qifei-root "docker rm -f mobile-clone-web >/dev/null 2>&1 || true"
-ssh qifei-root "docker run -d --name mobile-clone-web --restart unless-stopped -p 3001:80 \
-  -v /opt/qifei/mobile-clone/dist:/usr/share/nginx/html:ro nginx:alpine"
-```
+根因分析:
+- WebContainer 在 RN Web 中针对“大屏”会启用“桌面预览模式”（手机壳 + 居中容器）。在 iOS 上 `useWindowDimensions()` 可能误判视口尺寸为大屏，导致进入该模式。
+- 同时 `#root` / 容器层级存在 `overflow: hidden` 与 `100vh`/`100dvh` 视口差异，导致内容被裁剪在可视区外。
+- bundle 已加载但渲染内容被剪裁，因此表现为“蓝屏”。
 
-## 7. 验证
+修复要点:
+1) 强制移动端不进入桌面预览模式
+   - 在 `mobile-clone/dist/bundle.web.js` 的 WebContainer 逻辑中加入 UA 判断：
+     - iPhone/iPad/Android 一律视为小屏，跳过“桌面预览模式”。
+2) 放开移动端根容器裁剪
+   - `mobile-clone/dist/index.html` 中移动端媒体规则：
+     - `html, body` 改为 `overflow: auto`
+     - `#root` 改为 `overflow: visible` + `min-height: 100dvh`
+3) 修正根容器/子容器高度
+   - `#root > div` 强制 `width:100%` / `height:100%` / `min-height:100dvh`
+4) 可选性能优化
+   - `mobile-clone/nginx.conf` 开启 gzip（bundle 体积大时明显改善首屏）
 
-```bash
-ssh qifei-root "docker ps"
-ssh qifei-root "curl -s -o /dev/null -w '%{http_code}\n' http://localhost/"
-ssh qifei-root "curl -s -o /dev/null -w '%{http_code}\n' http://localhost:4000/health"
-ssh qifei-root "curl -s -o /dev/null -w '%{http_code}\n' http://localhost:3001/"
-```
+注意:
+- 当前修复直接改 `dist` 产物（仓库缺少源码）。
+- 若后续拿回源码，请在 `src/components/layout/WebContainer.tsx` 中同步 UA 判定与移动端样式策略。
 
-访问：
-- 前端（经 Nginx）：`http://43.143.108.114/`
-- 前端直连：`http://43.143.108.114:8080/`
-- 后端 API：`http://43.143.108.114:4000/`
-- mobile-clone Web：`http://43.143.108.114:3001/`
-
-## 8. 更新部署流程（后续）
-
-```bash
-cd /Users/foxai/Desktop/qifei
-
-tar czf /tmp/qifei.tar.gz \
-  --exclude='node_modules' \
-  --exclude='.git' \
-  --exclude='dist' \
-  --exclude='build' \
-  --exclude='.env' \
-  --exclude='*.log' \
-  --exclude='mp4' \
-  --exclude='pic' \
-  --exclude='ssh' \
-  .
-
-rsync -av /tmp/qifei.tar.gz qifei-root:/opt/qifei/qifei.tar.gz
-scp /Users/foxai/Desktop/qifei/.env.production qifei-root:/opt/qifei/.env
-ssh qifei-root "cd /opt/qifei && tar xzf qifei.tar.gz"
-
-ssh qifei-root "cd /opt/qifei && docker-compose up -d --build"
-
-# 如 mobile-clone 有更新
-ssh qifei-root "docker run --rm -v /opt/qifei/mobile-clone:/app -w /app node:20-alpine sh -c 'npm run web:build'"
-ssh qifei-root "docker rm -f mobile-clone-web >/dev/null 2>&1 || true"
-ssh qifei-root "docker run -d --name mobile-clone-web --restart unless-stopped -p 3001:80 \
-  -v /opt/qifei/mobile-clone/dist:/usr/share/nginx/html:ro nginx:alpine"
-```
+标准修复步骤 (仅 dist 部署场景):
+1) 本地修改
+   - `mobile-clone/dist/bundle.web.js`:
+     - WebContainer 增加移动端 UA 判断（iPhone/iPad/Android 不进入桌面预览）
+     - 取消移动端容器 `overflow: hidden`
+   - `mobile-clone/dist/index.html`:
+     - 移动端媒体规则放开 `html/body` 与 `#root` 的 overflow
+     - 添加 `#root > div` 宽高撑满与 `min-height: 100dvh`
+   - `mobile-clone/nginx.conf`（可选）:
+     - 开启 gzip 以优化首屏加载
+2) 同步到服务器
+   - `rsync -avz mobile-clone/dist/ root@43.143.108.114:/home/ubuntu/qifei/mobile-clone/dist/`
+   - `rsync -avz mobile-clone/nginx.conf root@43.143.108.114:/home/ubuntu/qifei/mobile-clone/nginx.conf`
+3) 重建容器
+   - `ssh root@43.143.108.114 "cd /home/ubuntu/qifei && docker-compose build --no-cache mobile-clone-web"`
+   - `ssh root@43.143.108.114 "cd /home/ubuntu/qifei && docker-compose rm -sf mobile-clone-web && docker-compose up -d mobile-clone-web"`

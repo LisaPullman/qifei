@@ -8,7 +8,7 @@ import { api } from '../services/api';
 import { useDebounce } from '../hooks/useDebounce';
 
 const SearchPage = () => {
-  const qifeibaoUrl = import.meta.env.VITE_QIFEIBAO_URL || 'http://43.143.108.114:3001';
+  const qifeibaoUrl = import.meta.env.VITE_QIFEIBAO_URL || 'http://43.143.108.114/qifeibao';
   const [query, setQuery] = useState('');
   const [debouncedQuery] = useDebounce(query, 300);
   const [selectedType, setSelectedType] = useState('ALL');
