@@ -99,8 +99,8 @@ const Header = () => {
     >
       <div className="container mx-auto px-4 flex items-center justify-between">
         {/* Logo */}
-        <Link to="/" className="flex items-center gap-3 md:gap-4 group">
-          <div className="relative w-12 h-12 md:w-20 md:h-20 lg:w-32 lg:h-32 overflow-hidden rounded-xl md:rounded-2xl ring-0 ring-transparent bg-transparent shadow-[0_0_15px_md:0_0_30px_rgba(6,182,212,0.5)] transition-all duration-300 group-hover:shadow-[0_0_25px_md:0_0_50px_rgba(6,182,212,0.8)] group-hover:ring-transparent group-hover:scale-105">
+        <Link to="/" className="flex items-center gap-3 md:gap-4">
+          <div className="relative w-12 h-12 md:w-20 md:h-20 lg:w-32 lg:h-32 overflow-hidden rounded-xl md:rounded-2xl bg-transparent">
             <img src={logo} alt="Qifei Logo" className="w-full h-full object-cover" />
           </div>
           <div className="hidden md:block">

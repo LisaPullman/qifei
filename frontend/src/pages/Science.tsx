@@ -1,10 +1,16 @@
 import { useEffect, useState } from 'react';
-import { Eye, Trophy, Target } from 'lucide-react';
+import { Eye, Trophy, Target, Shield, Rocket } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 
 import Loading from '../components/Loading';
 import { api } from '../services/api';
 import { scienceCategories } from '../data/aircraftData';
+
+const iconMap = {
+  defense: <Shield className="w-6 h-6" />,
+  space: <Rocket className="w-6 h-6" />,
+  quiz: <Target className="w-6 h-6" />
+};
 
 const Science = () => {
   const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
@@ -54,11 +60,10 @@ const Science = () => {
           <div className="flex flex-wrap justify-center gap-6">
             <button
               onClick={() => setSelectedCategory('ALL')}
-              className={`flex items-center gap-3 px-8 py-4 rounded-2xl font-medium transition-all ${
-                selectedCategory === 'ALL'
-                  ? 'bg-gradient-to-r from-cyan-500 to-purple-500 text-white scale-105'
-                  : 'glass-effect text-gray-400 hover:text-white hover:scale-105'
-              }`}
+              className={`flex items-center gap-3 px-8 py-4 rounded-2xl font-medium transition-all ${selectedCategory === 'ALL'
+                ? 'bg-gradient-to-r from-cyan-500 to-purple-500 text-white scale-105'
+                : 'glass-effect text-gray-400 hover:text-white hover:scale-105'
+                }`}
             >
               全部内容
             </button>
@@ -67,16 +72,15 @@ const Science = () => {
                 key={category.id}
                 onClick={() => setSelectedCategory(
                   category.name === '国防科普' ? 'DEFENSE' :
-                  category.name === '航空航天' ? 'AEROSPACE' : 'CHALLENGE'
+                    category.name === '航空航天' ? 'AEROSPACE' : 'CHALLENGE'
                 )}
-                className={`flex items-center gap-3 px-8 py-4 rounded-2xl font-medium transition-all ${
-                  selectedCategory === (category.name === '国防科普' ? 'DEFENSE' :
+                className={`flex items-center gap-3 px-8 py-4 rounded-2xl font-medium transition-all ${selectedCategory === (category.name === '国防科普' ? 'DEFENSE' :
                   category.name === '航空航天' ? 'AEROSPACE' : 'CHALLENGE')
-                    ? 'bg-gradient-to-r from-cyan-500 to-purple-500 text-white scale-105'
-                    : 'glass-effect text-gray-400 hover:text-white hover:scale-105'
-                }`}
+                  ? 'bg-gradient-to-r from-cyan-500 to-purple-500 text-white scale-105'
+                  : 'glass-effect text-gray-400 hover:text-white hover:scale-105'
+                  }`}
               >
-                <span className="text-2xl">{category.icon}</span>
+                <span className="text-2xl">{iconMap[category.icon as keyof typeof iconMap]}</span>
                 <span>{category.name}</span>
               </button>
             ))}

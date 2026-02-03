@@ -1,11 +1,17 @@
 import { useEffect, useState, useMemo } from 'react';
-import { Search } from 'lucide-react';
+import { Search, FileText, Clock, Users, Award, Video, School, Tent } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 
 import CourseCard, { type Course } from '../components/CourseCard';
 import Loading from '../components/Loading';
 import { courseCategories, sampleCourses } from '../data/aircraftData';
 import { useLanguage } from '../contexts/LanguageContext';
+
+const iconMap = {
+  online: <Video className="w-5 h-5" />,
+  offline: <School className="w-5 h-5" />,
+  camp: <Tent className="w-5 h-5" />
+};
 
 const courseTypeById: Record<number, Course['type']> = {
   1: 'OFFLINE',
@@ -30,7 +36,7 @@ const parseDurationHours = (durationText: string) => {
 };
 
 const Courses = () => {
-  const { t, language } = useLanguage();
+  const { t } = useLanguage();
   const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
   const [searchTerm, setSearchTerm] = useState('');
   const [courses, setCourses] = useState<Course[]>([]);
@@ -42,8 +48,8 @@ const Courses = () => {
     return courseCategories.map((cat) => ({
       ...cat,
       name: cat.name === '在线课程' ? t('在线课程', 'Online Courses') :
-             cat.name === '线下训练' ? t('线下训练', 'Offline Training') :
-             t('集训营', 'Bootcamp')
+        cat.name === '线下训练' ? t('线下训练', 'Offline Training') :
+          t('集训营', 'Bootcamp')
     }));
   }, [t]);
 
@@ -107,11 +113,10 @@ const Courses = () => {
           <div className="flex flex-wrap justify-center gap-4">
             <button
               onClick={() => setSelectedCategory('ALL')}
-              className={`px-6 py-3 rounded-full font-medium transition-all ${
-                selectedCategory === 'ALL'
-                  ? 'bg-gradient-to-r from-cyan-500 to-purple-500 text-white'
-                  : 'glass-effect text-gray-400 hover:text-white'
-              }`}
+              className={`px-6 py-3 rounded-full font-medium transition-all ${selectedCategory === 'ALL'
+                ? 'bg-gradient-to-r from-cyan-500 to-purple-500 text-white'
+                : 'glass-effect text-gray-400 hover:text-white'
+                }`}
             >
               {t('全部课程', 'All Courses')}
             </button>
@@ -120,19 +125,25 @@ const Courses = () => {
                 key={category.id}
                 onClick={() => setSelectedCategory(
                   category.name === t('在线课程', 'Online Courses') ? 'ONLINE' :
-                  category.name === t('线下训练', 'Offline Training') ? 'OFFLINE' : 'BOOTCAMP'
+                    category.name === t('线下训练', 'Offline Training') ? 'OFFLINE' : 'BOOTCAMP'
                 )}
-                className={`flex items-center gap-2 px-6 py-3 rounded-full font-medium transition-all ${
-                  selectedCategory === (category.name === t('在线课程', 'Online Courses') ? 'ONLINE' :
+                className={`flex items-center gap-2 px-6 py-3 rounded-full font-medium transition-all ${selectedCategory === (category.name === t('在线课程', 'Online Courses') ? 'ONLINE' :
                   category.name === t('线下训练', 'Offline Training') ? 'OFFLINE' : 'BOOTCAMP')
-                    ? 'bg-gradient-to-r from-cyan-500 to-purple-500 text-white'
-                    : 'glass-effect text-gray-400 hover:text-white'
-                }`}
+                  ? 'bg-gradient-to-r from-cyan-500 to-purple-500 text-white'
+                  : 'glass-effect text-gray-400 hover:text-white'
+                  }`}
               >
-                <span>{category.icon}</span>
+                <span>{iconMap[category.icon as keyof typeof iconMap]}</span>
                 {category.name}
               </button>
             ))}
+            <button
+              onClick={() => navigate('/exams')}
+              className="flex items-center gap-2 px-6 py-3 rounded-full font-medium transition-all glass-effect text-gray-400 hover:text-white"
+            >
+              <FileText className="w-5 h-5" />
+              {t('考试中心', 'Exam Center')}
+            </button>
           </div>
         </div>
       </section>
@@ -161,6 +172,7 @@ const Courses = () => {
           )}
         </div>
       </section>
+
     </div>
   );
 };

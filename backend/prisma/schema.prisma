@@ -612,3 +612,30 @@ model PartnerApplication {
 
   @@map("partner_applications")
 }
+
+model ExamQuestion {
+  id            Int      @id @default(autoincrement())
+  questionText  String   @db.Text @map("question_text")
+  optionA       String   @db.Text @map("option_a")
+  optionB       String   @db.Text @map("option_b")
+  optionC       String   @db.Text @map("option_c")
+  correctOption String   @db.Char(1) @map("correct_option")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  @@map("exam_questions")
+}
+
+model ExamAttempt {
+  id              Int      @id @default(autoincrement())
+  studentName     String   @map("student_name")
+  startedAt       DateTime @default(now()) @map("started_at")
+  submittedAt     DateTime? @map("submitted_at")
+  score           Int?
+  passed          Boolean?
+  questionIds     Json     @map("question_ids")
+  answers         Json?
+  durationSeconds Int?     @map("duration_seconds")
+
+  @@map("exam_attempts")
+}

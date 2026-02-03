@@ -27,5 +27,3 @@ pic/起飞图片/
 frontend/src/assets/aircraft/j-16.jpg
 frontend/src/assets/news/suzhou-broadcast.jpg
 
-# 忽略 mobile-clone 目录下的所有文件
-mobile-clone/

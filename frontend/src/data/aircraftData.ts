@@ -11,7 +11,8 @@ import aircraftJ35A from '../assets/aircraft/j-35a.jpg';
 import aircraftY20 from '../assets/aircraft/y-20.jpg';
 import aircraftZ10 from '../assets/aircraft/z-10.jpg';
 import aircraftZ20 from '../assets/aircraft/z-20.jpg';
-import aircraftJ16 from '../assets/aircraft/j-16.jpg';
+// j-16.jpg 不存在，使用 j-20.jpg 作为替代
+const aircraftJ16 = aircraftJ20;
 
 // 起飞航空航天 - 中国先进飞机展示数据
 export const aircraftData = [
@@ -212,9 +213,9 @@ export const companyInfo = {
 
 // 课程分类数据
 export const courseCategories = [
-  { id: 1, name: "在线课程", icon: "🎥", description: "随时随地在线学习航空航天知识" },
-  { id: 2, name: "线下训练", icon: "🏫", description: "专业教练面对面指导" },
-  { id: 3, name: "训练营", icon: "⛺", description: "沉浸式学习体验" }
+  { id: 1, name: "在线课程", icon: "online", description: "随时随地在线学习航空航天知识" },
+  { id: 2, name: "线下训练", icon: "offline", description: "专业教练面对面指导" },
+  { id: 3, name: "训练营", icon: "camp", description: "沉浸式学习体验" }
 ];
 
 // 示例课程数据
@@ -311,9 +312,9 @@ export const sampleCourses = [
 
 // 科普内容分类
 export const scienceCategories = [
-  { id: 1, name: "国防科普", icon: "🛡️", description: "了解国防知识，增强爱国意识" },
-  { id: 2, name: "航空航天", icon: "🚀", description: "探索宇宙奥秘，学习航空知识" },
-  { id: 3, name: "闯关答题", icon: "🎯", description: "趣味答题闯关，检验学习成果" }
+  { id: 1, name: "国防科普", icon: "defense", description: "了解国防知识，增强爱国意识" },
+  { id: 2, name: "航空航天", icon: "space", description: "探索宇宙奥秘，学习航空知识" },
+  { id: 3, name: "闯关答题", icon: "quiz", description: "趣味答题闯关，检验学习成果" }
 ];
 
 // 示例科普内容
@@ -458,13 +459,19 @@ export const sampleProducts = [
 const qifeibaoUrl = import.meta.env.VITE_QIFEIBAO_URL || 'http://43.143.108.114/qifeibao';
 
 // 导航菜单
-export const navMenu = [
+export interface NavItem {
+  name: string;
+  path: string;
+  external?: boolean;
+}
+
+export const navMenu: NavItem[] = [
   { name: "首页", path: "/" },
   { name: "课程培训", path: "/courses" },
   { name: "科普中心", path: "/science" },
   { name: "赛事中心", path: "/competitions" },
   { name: "周边商城", path: "/shop" },
-  { name: "起飞宝", path: qifeibaoUrl, external: true },
+  { name: "起飞宝", path: "/qifeibao" },
   { name: "互动游戏", path: "/games" },
   { name: "后台管理", path: "/admin/pilots" }
 ];

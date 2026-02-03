@@ -156,17 +156,17 @@ const About = () => {
               <div className="glass-effect rounded-2xl p-6 text-center scroll-reveal">
                 <MapPin className="w-10 h-10 text-cyan-400 mx-auto mb-4" />
                 <h3 className="font-semibold mb-2">地址</h3>
-                <p className="text-gray-400 text-sm">北京市海淀区中关村<br/>航空航天科技园</p>
+                <p className="text-gray-400 text-sm">苏州工业园区星湖街555号<br/>科教区独墅湖影剧院一层至二层</p>
               </div>
               <div className="glass-effect rounded-2xl p-6 text-center scroll-reveal" style={{ animationDelay: '0.1s' }}>
                 <Phone className="w-10 h-10 text-cyan-400 mx-auto mb-4" />
                 <h3 className="font-semibold mb-2">电话</h3>
-                <p className="text-gray-400 text-sm">400-888-8888</p>
+                <p className="text-gray-400 text-sm">0512-67282037<br/>19962798265</p>
               </div>
               <div className="glass-effect rounded-2xl p-6 text-center scroll-reveal" style={{ animationDelay: '0.2s' }}>
                 <Mail className="w-10 h-10 text-cyan-400 mx-auto mb-4" />
                 <h3 className="font-semibold mb-2">邮箱</h3>
-                <p className="text-gray-400 text-sm">info@qifeiaero.com</p>
+                <p className="text-gray-400 text-sm">foxbobby@qq.com</p>
               </div>
             </div>
           </div>

@@ -23,6 +23,9 @@ const ScienceChallenges = lazy(() => import('./pages/ScienceChallenges'));
 const Competitions = lazy(() => import('./pages/Competitions'));
 const CompetitionDetail = lazy(() => import('./pages/CompetitionDetail'));
 const Shop = lazy(() => import('./pages/Shop'));
+const Qifeibao = lazy(() => import('./pages/Qifeibao'));
+const OnlineExams = lazy(() => import('./pages/OnlineExams'));
+const ExamDetail = lazy(() => import('./pages/ExamDetail'));
 const Auth = lazy(() => import('./pages/Auth'));
 const Activities = lazy(() => import('./pages/Activities'));
 const ActivityDetail = lazy(() => import('./pages/ActivityDetail'));
@@ -114,6 +117,9 @@ function App() {
                     <Route path="/competitions" element={<Competitions />} />
                     <Route path="/competitions/:id" element={<CompetitionDetail />} />
                     <Route path="/shop" element={<Shop />} />
+                    <Route path="/qifeibao" element={<Qifeibao />} />
+                    <Route path="/exams" element={<OnlineExams />} />
+                    <Route path="/exams/:id" element={<ExamDetail />} />
                     <Route path="/cart" element={<Cart />} />
                     <Route path="/activities" element={<Activities />} />
                     <Route path="/activities/:id" element={<ActivityDetail />} />

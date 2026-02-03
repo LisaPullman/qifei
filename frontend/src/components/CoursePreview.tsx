@@ -1,5 +1,11 @@
-import { ArrowRight, Clock, Users } from 'lucide-react';
+import { ArrowRight, Clock, Users, Video, School, Tent } from 'lucide-react';
 import { sampleCourses, courseCategories } from '../data/aircraftData';
+
+const iconMap = {
+  online: <Video className="w-8 h-8 text-[#50d1ff]" />,
+  offline: <School className="w-8 h-8 text-[#50d1ff]" />,
+  camp: <Tent className="w-8 h-8 text-[#50d1ff]" />
+};
 
 const CoursePreview = () => {
   return (
@@ -22,7 +28,7 @@ const CoursePreview = () => {
               key={category.id}
               className="flex items-center gap-3 px-6 py-4 glass-effect card-dream rounded-2xl hover:bg-white/10 transition-all group"
             >
-              <span className="text-2xl">{category.icon}</span>
+              <span className="text-2xl">{iconMap[category.icon as keyof typeof iconMap]}</span>
               <div className="text-left">
                 <div className="font-semibold text-white group-hover:text-accent transition-colors">
                   {category.name}
