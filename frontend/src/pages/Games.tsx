@@ -1,4 +1,4 @@
-import { Gamepad2, Rocket, Trophy } from 'lucide-react';
+import { Plane, Shield, Target } from 'lucide-react';
 import { useLanguage } from '../contexts/LanguageContext';
 
 const Games = () => {
@@ -7,14 +7,14 @@ const Games = () => {
         {
             id: 1,
             name: {
-                zh: "飞行指挥官",
-                en: "Flight Commander"
+                zh: "军机连连看",
+                en: "Military Aircraft Match"
             },
             description: {
-                zh: "扮演空中交通管制员，指挥飞机安全起降",
-                en: "Step into ATC shoes and guide aircraft through safe takeoff and landing"
+                zh: "认识各种军用飞机，匹配战机型号与特点",
+                en: "Learn military aircraft and match jet models with their features"
             },
-            icon: <Rocket className="w-8 h-8 text-cyan-400" />,
+            icon: <Plane className="w-8 h-8 text-cyan-400" />,
             color: "from-blue-500 to-cyan-500",
             status: {
                 zh: "即将推出",
@@ -24,35 +24,35 @@ const Games = () => {
         {
             id: 2,
             name: {
-                zh: "太空探险家",
-                en: "Space Explorer"
+                zh: "国防知识挑战",
+                en: "Defense Knowledge Challenge"
             },
             description: {
-                zh: "探索太阳系，收集稀有矿石，躲避陨石带",
-                en: "Explore the solar system, mine rare ores, and dodge asteroid fields"
+                zh: "学习国防知识，增强爱国意识，守护蓝天",
+                en: "Learn defense knowledge, strengthen patriotism, guard the blue sky"
             },
-            icon: <Gamepad2 className="w-8 h-8 text-purple-400" />,
-            color: "from-purple-500 to-pink-500",
+            icon: <Shield className="w-8 h-8 text-emerald-400" />,
+            color: "from-emerald-500 to-teal-500",
             status: {
-                zh: "开发中",
-                en: "In Development"
+                zh: "立即开始",
+                en: "Play Now"
             }
         },
         {
             id: 3,
             name: {
-                zh: "航空知识问答",
-                en: "Aviation Quiz"
+                zh: "战机模拟射击",
+                en: "Combat Simulation"
             },
             description: {
-                zh: "挑战你的航空知识储备，赢取飞行勋章",
-                en: "Test your aviation knowledge and earn flight badges"
+                zh: "体验战机作战训练，提升战术素养",
+                en: "Experience combat training and improve tactical skills"
             },
-            icon: <Trophy className="w-8 h-8 text-yellow-400" />,
-            color: "from-orange-500 to-red-500",
+            icon: <Target className="w-8 h-8 text-red-400" />,
+            color: "from-red-500 to-orange-500",
             status: {
-                zh: "立即开始",
-                en: "Play Now"
+                zh: "开发中",
+                en: "In Development"
             }
         }
     ];
@@ -62,10 +62,10 @@ const Games = () => {
             <div className="container mx-auto px-4">
                 <div className="max-w-4xl mx-auto text-center mb-16">
                     <h1 className="text-4xl md:text-5xl font-bold mb-6">
-                        <span className="gradient-text">{t("互动游戏中心", "Game Center")}</span>
+                        <span className="gradient-text">{t("军航互动中心", "Military Aviation Interactive")}</span>
                     </h1>
                     <p className="text-xl text-gray-400">
-                        {t("寓教于乐，在游戏中学习航空航天知识", "Learn aerospace knowledge through play")}
+                        {t("体验军航魅力，增强国防意识，传承爱国主义精神", "Experience military aviation, strengthen defense awareness, inherit patriotic spirit")}
                     </p>
                 </div>
 

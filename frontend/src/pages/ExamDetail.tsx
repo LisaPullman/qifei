@@ -5,11 +5,12 @@ import { ArrowLeft, FileText, Award, CheckCircle2, AlertCircle, ChevronLeft, Che
 import { motion } from 'framer-motion';
 import { useLanguage } from '../contexts/LanguageContext';
 import { api } from '../services/api';
+import logo from '../assets/LOGO.png';
 
 const ExamDetail = () => {
   const { t, language } = useLanguage();
   const navigate = useNavigate();
-  const [currentView, setCurrentView] = useState<'intro' | 'exam' | 'result'>('intro');
+  const [currentView, setCurrentView] = useState<'intro' | 'exam' | 'result' | 'review'>('intro');
   const [studentName, setStudentName] = useState('');
   const [currentQuestion, setCurrentQuestion] = useState(0);
   const [answers, setAnswers] = useState<Record<number, number>>({});
@@ -24,6 +25,17 @@ const ExamDetail = () => {
     correctCount: number;
     total: number;
     totalScore?: number;
+  } | null>(null);
+  const [wrongReview, setWrongReview] = useState<{
+    totalWrong: number;
+    questions: Array<{
+      id: number;
+      question: string;
+      options: string[];
+      selectedOption: string | null;
+      correctOption: string;
+      explanation?: string | null;
+    }>;
   } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const touchStartX = useRef<number | null>(null);
@@ -94,6 +106,7 @@ const ExamDetail = () => {
       setAttemptId(response.data.attemptId);
       setStartedAt(response.data.startedAt);
       setAnswers({});
+      setWrongReview(null);
       setCurrentQuestion(0);
       setCurrentView('exam');
     } catch {
@@ -126,6 +139,7 @@ const ExamDetail = () => {
         total: response.data.total,
         totalScore: response.data.totalScore,
       });
+      setWrongReview(null);
       setCurrentView('result');
     } catch {
       setError(t('提交失败，请稍后再试', 'Submission failed. Please try again.'));
@@ -164,6 +178,24 @@ const ExamDetail = () => {
     return { zh: '未通过', en: 'Not Passed' };
   };
 
+  const optionIndex = (option?: string | null) => {
+    if (!option) return -1;
+    const code = option.toUpperCase().charCodeAt(0) - 65;
+    return code >= 0 && code <= 2 ? code : -1;
+  };
+
+  const handleViewWrongQuestions = async () => {
+    if (!attemptId) return;
+    setError(null);
+    try {
+      const response = await api.get(`/exams/asfc/attempts/${attemptId}/wrong`);
+      setWrongReview(response.data);
+      setCurrentView('review');
+    } catch {
+      setError(t('获取错题失败，请稍后再试', 'Failed to load wrong questions. Please try again.'));
+    }
+  };
+
   return (
     <div className="min-h-screen pt-20 md:pt-24 pb-12 md:pb-16">
       <div className="container mx-auto px-4 max-w-4xl">
@@ -184,8 +216,13 @@ const ExamDetail = () => {
             className="glass-effect rounded-3xl p-5 sm:p-8 border border-white/10"
           >
             <div className="text-center mb-8">
-              <div className="inline-flex items-center justify-center w-20 h-20 rounded-2xl bg-gradient-to-br from-[#50d1ff]/20 to-[#ff9ab3]/20 mb-6">
-                <FileText className="w-10 h-10 text-[#50d1ff]" />
+              <div className="flex items-center justify-center gap-4 mb-6">
+                <div className="relative w-16 h-16 sm:w-20 sm:h-20 overflow-hidden rounded-2xl">
+                  <img src={logo} alt="Qifei Logo" className="w-full h-full object-cover" />
+                </div>
+                <span className="text-2xl sm:text-3xl font-bold gradient-text drop-shadow-lg">
+                  起飞航空
+                </span>
               </div>
               <h1 className="text-2xl sm:text-3xl font-bold gradient-text mb-4">{examMeta.title}</h1>
               <p className="text-gray-400 text-base sm:text-lg">{examMeta.description}</p>
@@ -387,6 +424,14 @@ const ExamDetail = () => {
               >
                 {t('返回考试列表', 'Back to Exam List')}
               </button>
+              {(result.totalScore ?? examMeta.totalScore) && result.score < (result.totalScore ?? examMeta.totalScore) && (
+                <button
+                  onClick={handleViewWrongQuestions}
+                  className="flex-1 px-8 py-4 rounded-full border border-red-400/40 text-red-100 hover:bg-red-500/10 transition-all"
+                >
+                  {t('查看错题', 'Review Wrong Answers')}
+                </button>
+              )}
               {result.passed && (
                 <button
                   onClick={() => navigate('/courses')}
@@ -396,6 +441,108 @@ const ExamDetail = () => {
                 </button>
               )}
             </div>
+            {error && <p className="text-sm text-red-400 mt-4">{error}</p>}
+          </motion.div>
+        )}
+
+        {/* 错题回顾页面 */}
+        {currentView === 'review' && (
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="glass-effect rounded-3xl p-5 sm:p-8 border border-white/10"
+          >
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
+              <div>
+                <h1 className="text-2xl font-bold text-white">{t('错题回顾', 'Wrong Answer Review')}</h1>
+                <p className="text-sm text-gray-400">
+                  {t('请重点记忆正确答案', 'Focus on the correct answers to improve')}
+                </p>
+              </div>
+              <div className="px-4 py-2 rounded-xl bg-white/10 text-white text-sm">
+                {t('错题数', 'Wrong')}: {wrongReview?.totalWrong ?? 0}
+              </div>
+            </div>
+
+            {wrongReview && wrongReview.totalWrong === 0 && (
+              <p className="text-gray-400">{t('没有错题，恭喜满分！', 'No wrong answers. Perfect score!')}</p>
+            )}
+
+            <div className="space-y-6">
+              {wrongReview?.questions.map((item, idx) => {
+                const selectedIdx = optionIndex(item.selectedOption);
+                const correctIdx = optionIndex(item.correctOption);
+                return (
+                  <div key={item.id} className="p-5 rounded-2xl bg-white/5 border border-white/10">
+                    <div className="flex items-start justify-between gap-4 mb-4">
+                      <h2 className="text-lg font-semibold text-white">
+                        {t('第', 'Q')} {idx + 1}. {item.question}
+                      </h2>
+                      <span className="text-xs px-3 py-1 rounded-full bg-red-500/10 text-red-300 border border-red-400/30">
+                        {t('错题', 'Wrong')}
+                      </span>
+                    </div>
+                    <div className="space-y-3">
+                      {item.options.map((option, optionIdx) => {
+                        const isSelected = optionIdx === selectedIdx;
+                        const isCorrect = optionIdx === correctIdx;
+                        let style = 'border-white/10 bg-white/5 text-gray-300';
+                        if (isCorrect) style = 'border-green-400/40 bg-green-500/10 text-green-200';
+                        if (isSelected && !isCorrect) style = 'border-red-400/40 bg-red-500/10 text-red-200';
+                        return (
+                          <div
+                            key={optionIdx}
+                            className={`w-full p-4 rounded-xl border text-base sm:text-lg ${style}`}
+                          >
+                            <div className="flex items-center justify-between gap-3">
+                              <div className="flex items-center gap-3">
+                                <span className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-white/10 font-bold">
+                                  {String.fromCharCode(65 + optionIdx)}
+                                </span>
+                                <span>{option}</span>
+                              </div>
+                              <div className="flex items-center gap-2 text-xs">
+                                {isSelected && (
+                                  <span className="px-2 py-0.5 rounded-full bg-red-500/20 text-red-200 border border-red-400/30">
+                                    {t('你的答案', 'Your answer')}
+                                  </span>
+                                )}
+                                {isCorrect && (
+                                  <span className="px-2 py-0.5 rounded-full bg-green-500/20 text-green-200 border border-green-400/30">
+                                    {t('正确答案', 'Correct')}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                    {item.explanation && (
+                      <div className="mt-4 text-sm text-gray-400">
+                        {t('解析', 'Explanation')}: {item.explanation}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="flex flex-col sm:flex-row gap-4 mt-8">
+              <button
+                onClick={() => setCurrentView('result')}
+                className="flex-1 px-8 py-4 glass-effect border border-white/15 rounded-full hover:bg-white/10 transition-all"
+              >
+                {t('返回成绩', 'Back to Result')}
+              </button>
+              <button
+                onClick={() => navigate('/exams')}
+                className="flex-1 btn-primary"
+              >
+                {t('返回考试列表', 'Back to Exam List')}
+              </button>
+            </div>
+            {error && <p className="text-sm text-red-400 mt-4">{error}</p>}
           </motion.div>
         )}
       </div>

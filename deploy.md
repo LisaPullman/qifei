@@ -31,8 +31,9 @@
    --exclude 'mobile-clone/*.pdf' \
    .
 
-# 上传
-scp -i SSH/foxai.pem /tmp/qifei-deploy.tar.gz root@43.143.108.114:/home/ubuntu/qifei/
+# 上传（先传到 /home/ubuntu，再 sudo 移动）
+scp -i SSH/foxai.pem /tmp/qifei-deploy.tar.gz ubuntu@43.143.108.114:/home/ubuntu/
+ssh -i SSH/foxai.pem ubuntu@43.143.108.114 "sudo mkdir -p /home/ubuntu/qifei && sudo mv /home/ubuntu/qifei-deploy.tar.gz /home/ubuntu/qifei/"
 ```
 
 ## 2) 备份并同步本地 Docker 数据
@@ -48,15 +49,15 @@ scp -i SSH/foxai.pem /tmp/qifei_postgres_data.tar.gz /tmp/qifei_redis_data.tar.g
 
 服务器清空并恢复：
 ```
-# 停服并删除旧 volume
-ssh -i SSH/foxai.pem root@43.143.108.114 "cd /home/ubuntu/qifei && docker-compose down -v"
+# 停服并删除旧 volume（如需保留数据可去掉 -v）
+ssh -i SSH/foxai.pem ubuntu@43.143.108.114 "cd /home/ubuntu/qifei && sudo docker-compose down -v"
 
 # 解压代码
-ssh -i SSH/foxai.pem root@43.143.108.114 "cd /home/ubuntu/qifei && tar xzf qifei-deploy.tar.gz"
+ssh -i SSH/foxai.pem ubuntu@43.143.108.114 "cd /home/ubuntu/qifei && sudo tar xzf qifei-deploy.tar.gz"
 
 # 恢复 volume 数据
-ssh -i SSH/foxai.pem root@43.143.108.114 "docker run --rm -v qifei_postgres_data:/data -v /home/ubuntu/qifei:/backup alpine sh -c 'cd /data && tar xzf /backup/qifei_postgres_data.tar.gz'"
-ssh -i SSH/foxai.pem root@43.143.108.114 "docker run --rm -v qifei_redis_data:/data -v /home/ubuntu/qifei:/backup alpine sh -c 'cd /data && tar xzf /backup/qifei_redis_data.tar.gz'"
+ssh -i SSH/foxai.pem ubuntu@43.143.108.114 "sudo docker run --rm -v qifei_postgres_data:/data -v /home/ubuntu/qifei:/backup alpine sh -c 'cd /data && tar xzf /backup/qifei_postgres_data.tar.gz'"
+ssh -i SSH/foxai.pem ubuntu@43.143.108.114 "sudo docker run --rm -v qifei_redis_data:/data -v /home/ubuntu/qifei:/backup alpine sh -c 'cd /data && tar xzf /backup/qifei_redis_data.tar.gz'"
 ```
 
 ## 3) 环境变量与数据库密码
@@ -66,7 +67,7 @@ POSTGRES_PASSWORD=QiFei@2026SecurePassword
 ```
 由于本地 volume 的数据库密码为 `postgres`，在服务器上执行一次密码更新：
 ```
-ssh -i SSH/foxai.pem root@43.143.108.114 \
+ssh -i SSH/foxai.pem ubuntu@43.143.108.114 \
   "docker exec -e PGPASSWORD=postgres aerospace-db psql -U postgres -d aerospace -c \"ALTER USER postgres WITH PASSWORD 'QiFei@2026SecurePassword';\""
 ```
 
@@ -81,20 +82,22 @@ VITE_API_BASE_URL=http://43.143.108.114/api/v1
 根据防火墙仅开放 `80/443`，使用 Nginx 统一对外入口：
 - `/` -> 前端静态站点
 - `/api/` -> 后端 API
+- `/health|/ready|/live` -> 后端健康检查
 
 `nginx/nginx.conf` 已移除对不存在的 `mobile-clone-web` 上游。
 
 ## 5) 启动服务
 ```
-ssh -i SSH/foxai.pem root@43.143.108.114 "cd /home/ubuntu/qifei && docker-compose up -d --build"
-ssh -i SSH/foxai.pem root@43.143.108.114 "cd /home/ubuntu/qifei && docker-compose --profile with-nginx up -d"
+ssh -i SSH/foxai.pem ubuntu@43.143.108.114 "cd /home/ubuntu/qifei && sudo docker-compose up -d --build"
+# 防火墙仅放行 80/443，启动带 Nginx 反代的 profile
+ssh -i SSH/foxai.pem ubuntu@43.143.108.114 "cd /home/ubuntu/qifei && sudo docker-compose --profile with-nginx up -d"
 ```
 
 ## 6) 验证
 ```
-ssh -i SSH/foxai.pem root@43.143.108.114 "cd /home/ubuntu/qifei && docker-compose ps"
-ssh -i SSH/foxai.pem root@43.143.108.114 "curl -I http://localhost/"
-ssh -i SSH/foxai.pem root@43.143.108.114 "curl -I http://localhost:4000/health"
+ssh -i SSH/foxai.pem ubuntu@43.143.108.114 "cd /home/ubuntu/qifei && sudo docker-compose ps"
+ssh -i SSH/foxai.pem ubuntu@43.143.108.114 "curl -I http://localhost/"
+ssh -i SSH/foxai.pem ubuntu@43.143.108.114 "curl -I http://localhost:4000/health"
 ```
 
 ## 访问地址

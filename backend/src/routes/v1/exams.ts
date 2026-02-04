@@ -227,4 +227,60 @@ router.post(
   })
 );
 
+router.get(
+  '/asfc/attempts/:attemptId/wrong',
+  asyncHandler(async (req, res) => {
+    const attemptId = Number(req.params.attemptId);
+    if (!attemptId || Number.isNaN(attemptId)) {
+      throw new HttpError('attemptId is required', 400);
+    }
+
+    const attempt = await prisma.examAttempt.findUnique({
+      where: { id: attemptId },
+      select: {
+        id: true,
+        submittedAt: true,
+        questionIds: true,
+        results: {
+          where: { isCorrect: false },
+          include: {
+            question: true,
+          },
+        },
+      },
+    });
+
+    if (!attempt) {
+      throw new HttpError('Attempt not found', 404);
+    }
+    if (!attempt.submittedAt) {
+      throw new HttpError('Attempt not submitted', 400);
+    }
+
+    const questionOrder = new Map<number, number>();
+    const questionIds = Array.isArray(attempt.questionIds)
+      ? attempt.questionIds.map(id => Number(id)).filter(id => !Number.isNaN(id))
+      : [];
+    questionIds.forEach((id, index) => questionOrder.set(id, index));
+
+    const wrongQuestions = attempt.results
+      .slice()
+      .sort((a, b) => (questionOrder.get(a.questionId) ?? 0) - (questionOrder.get(b.questionId) ?? 0))
+      .map(item => ({
+        id: item.question.id,
+        question: item.question.questionText,
+        options: [item.question.optionA, item.question.optionB, item.question.optionC],
+        selectedOption: item.selectedOption,
+        correctOption: item.question.correctOption,
+        explanation: item.question.explanation ?? null,
+      }));
+
+    res.json({
+      attemptId: attempt.id,
+      totalWrong: wrongQuestions.length,
+      questions: wrongQuestions,
+    });
+  })
+);
+
 export default router;

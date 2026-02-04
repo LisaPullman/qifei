@@ -472,6 +472,6 @@ export const navMenu: NavItem[] = [
   { name: "赛事中心", path: "/competitions" },
   { name: "周边商城", path: "/shop" },
   { name: "起飞宝", path: "/qifeibao" },
-  { name: "互动游戏", path: "/games" },
+  { name: "军航互动", path: "/games" },
   { name: "后台管理", path: "/admin-login" }
 ];
