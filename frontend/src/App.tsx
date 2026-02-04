@@ -134,10 +134,7 @@ function App() {
                         </ProtectedRoute>
                       }
                     />
-                    <Route
-                      path="/admin/pilots"
-                      element={<AdminPilots />}
-                    />
+                    <Route path="/admin/pilots" element={<Navigate to="/admin-login" replace />} />
                     <Route path="/orders" element={<Orders />} />
                     <Route path="/orders/:id" element={<OrderDetail />} />
                     <Route path="/awards" element={<Awards />} />

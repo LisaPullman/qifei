@@ -1,28 +1,5 @@
--- ASFC Exam schema and seed data
+-- ASFC Exam seed data (questions only)
 BEGIN;
-
-CREATE TABLE IF NOT EXISTS exam_questions (
-  id SERIAL PRIMARY KEY,
-  question_text TEXT NOT NULL,
-  option_a TEXT NOT NULL,
-  option_b TEXT NOT NULL,
-  option_c TEXT NOT NULL,
-  correct_option CHAR(1) NOT NULL CHECK (correct_option IN ('A','B','C')), 
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-
-CREATE TABLE IF NOT EXISTS exam_attempts (
-  id SERIAL PRIMARY KEY,
-  student_name VARCHAR(100) NOT NULL,
-  started_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  submitted_at TIMESTAMPTZ,
-  score INTEGER,
-  passed BOOLEAN,
-  question_ids JSONB NOT NULL,
-  answers JSONB,
-  duration_seconds INTEGER
-);
 
 INSERT INTO exam_questions (id, question_text, option_a, option_b, option_c, correct_option) VALUES
 (1, '飞机是（ ）发明的，他是（ ）个国家的?', '莱特兄弟 美国', '李林塔尔 美国', '路易斯·布莱李奥 法国', 'A'),

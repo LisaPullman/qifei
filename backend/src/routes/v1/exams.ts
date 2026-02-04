@@ -10,11 +10,44 @@ type QuestionRow = {
   option_a: string;
   option_b: string;
   option_c: string;
+  points: number | null;
 };
 
 const router = Router();
 
 const normalizeName = (name: string) => name.trim().replace(/\s+/g, ' ');
+const DEFAULT_POINTS_PER_QUESTION = 10;
+const ASFC_EXAM_TITLE = 'ASFC飞行学员理论知识考核';
+const ASFC_EXAM_DESCRIPTION = '基于官方题库随机抽取10题，每题10分，80分及格。';
+const ASFC_EXAM_INSTRUCTIONS = [
+  '输入姓名后开始答题',
+  '随机抽取10道选择题',
+  '每题10分，满分100分',
+  '80分及格',
+  '每题单独页面，左右滑动可切换',
+];
+
+const ensureAsfcExam = async () => {
+  const existingExam = await prisma.exam.findFirst({
+    where: { title: ASFC_EXAM_TITLE },
+  });
+
+  if (existingExam) {
+    return existingExam;
+  }
+
+  return prisma.exam.create({
+    data: {
+      title: ASFC_EXAM_TITLE,
+      description: ASFC_EXAM_DESCRIPTION,
+      totalQuestions: 10,
+      durationMinutes: 30,
+      passingScore: 80,
+      maxAttempts: 1,
+      isActive: true,
+    },
+  });
+};
 
 router.post(
   '/asfc/start',
@@ -28,9 +61,12 @@ router.post(
       throw new HttpError('Name is too long', 400);
     }
 
+    const exam = await ensureAsfcExam();
+
     const questions = await prisma.$queryRaw<QuestionRow[]>`
-      SELECT id, question_text, option_a, option_b, option_c
+      SELECT id, question_text, option_a, option_b, option_c, points
       FROM exam_questions
+      WHERE is_active = true
       ORDER BY RANDOM()
       LIMIT 10
     `;
@@ -44,6 +80,7 @@ router.post(
     const attempt = await prisma.examAttempt.create({
       data: {
         studentName,
+        examId: exam.id,
         questionIds,
       },
     });
@@ -51,11 +88,37 @@ router.post(
     res.json({
       attemptId: attempt.id,
       startedAt: attempt.startedAt,
+      exam: {
+        id: exam.id,
+        title: exam.title,
+        description: exam.description ?? ASFC_EXAM_DESCRIPTION,
+        questionCount: exam.totalQuestions,
+        passingScore: exam.passingScore,
+        totalScore: exam.totalQuestions * DEFAULT_POINTS_PER_QUESTION,
+        instructions: ASFC_EXAM_INSTRUCTIONS,
+      },
       questions: questions.map(q => ({
         id: q.id,
         question: q.question_text,
         options: [q.option_a, q.option_b, q.option_c],
+        points: q.points ?? DEFAULT_POINTS_PER_QUESTION,
       })),
+    });
+  })
+);
+
+router.get(
+  '/asfc/meta',
+  asyncHandler(async (_req, res) => {
+    const exam = await ensureAsfcExam();
+    res.json({
+      id: exam.id,
+      title: exam.title,
+      description: exam.description ?? ASFC_EXAM_DESCRIPTION,
+      questionCount: exam.totalQuestions,
+      passingScore: exam.passingScore,
+      totalScore: exam.totalQuestions * DEFAULT_POINTS_PER_QUESTION,
+      instructions: ASFC_EXAM_INSTRUCTIONS,
     });
   })
 );
@@ -97,17 +160,29 @@ router.post(
 
     const questionRows = await prisma.examQuestion.findMany({
       where: { id: { in: questionIds } },
-      select: { id: true, correctOption: true },
+      select: { id: true, correctOption: true, points: true },
     });
 
     let correctCount = 0;
-    for (const q of questionRows) {
-      if (answerMap.get(q.id) === q.correctOption) {
+    let score = 0;
+    let totalScore = 0;
+    const resultsData = questionRows.map(q => {
+      const selectedOption = answerMap.get(q.id) ?? null;
+      const basePoints = q.points && q.points > 0 ? q.points : DEFAULT_POINTS_PER_QUESTION;
+      const isCorrect = selectedOption === q.correctOption;
+      if (isCorrect) {
         correctCount += 1;
+        score += basePoints;
       }
-    }
+      totalScore += basePoints;
+      return {
+        questionId: q.id,
+        selectedOption,
+        isCorrect,
+        pointsEarned: isCorrect ? basePoints : 0,
+      };
+    });
 
-    const score = correctCount * 10;
     const passed = score >= 80;
     const submittedAt = new Date();
     const durationSeconds = Math.max(
@@ -115,16 +190,30 @@ router.post(
       Math.floor((submittedAt.getTime() - attempt.startedAt.getTime()) / 1000)
     );
 
-    await prisma.examAttempt.update({
-      where: { id: attempt.id },
-      data: {
-        submittedAt,
-        score,
-        passed,
-        answers: Object.fromEntries(answerMap.entries()),
-        durationSeconds,
-      },
-    });
+    await prisma.$transaction([
+      prisma.examResult.deleteMany({ where: { attemptId: attempt.id } }),
+      prisma.examResult.createMany({
+        data: resultsData.map(item => ({
+          attemptId: attempt.id,
+          questionId: item.questionId,
+          selectedOption: item.selectedOption,
+          isCorrect: item.isCorrect,
+          pointsEarned: item.pointsEarned,
+        })),
+      }),
+      prisma.examAttempt.update({
+        where: { id: attempt.id },
+        data: {
+          submittedAt,
+          score,
+          totalScore,
+          passed,
+          answers: Object.fromEntries(answerMap.entries()),
+          durationSeconds,
+          status: 'COMPLETED',
+        },
+      }),
+    ]);
 
     res.json({
       attemptId: attempt.id,
@@ -133,6 +222,7 @@ router.post(
       passed,
       correctCount,
       total: questionRows.length,
+      totalScore,
     });
   })
 );

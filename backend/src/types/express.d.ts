@@ -1,8 +1,11 @@
-import type { User } from '@prisma/client';
-
 declare module 'express-serve-static-core' {
   interface Request {
-    user?: Pick<User, 'id' | 'phone' | 'name' | 'role'>;
+    user?: {
+      id: number;
+      phone: string;
+      name: string;
+      role: string;
+    };
     id?: string;
   }
 }

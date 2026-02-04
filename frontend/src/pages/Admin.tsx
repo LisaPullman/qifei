@@ -1,292 +1,434 @@
-import { useEffect, useState } from 'react';
-import {
-  ShoppingBag,
-  Settings,
-  Bell,
-  TrendingUp,
-  Package,
-  ClipboardCheck,
-  Plane,
-  Award,
-  LogOut,
-  Menu,
-  X
-} from 'lucide-react';
-import { useNavigate, Link } from 'react-router-dom';
-import { useAppSelector } from '../hooks/useStore';
+import { useEffect, useMemo, useState } from 'react';
+import { LogOut, RefreshCw, Plus, Edit3, Trash2, X } from 'lucide-react';
+
+import { api } from '../services/api';
 import { useAuth } from '../hooks/useAuth';
-import logo from '../assets/LOGO.png';
-import { useLanguage } from '../contexts/LanguageContext';
+import { useAppSelector } from '../hooks/useStore';
+
+
+type FieldType = 'text' | 'number' | 'textarea' | 'select' | 'date' | 'datetime' | 'checkbox' | 'json';
+
+type FieldConfig = {
+  key: string;
+  label: string;
+  type: FieldType;
+  required?: boolean;
+  options?: string[];
+};
+
+type EntityConfig = {
+  key: string;
+  label: string;
+  endpoint: string;
+  columns: string[];
+  fields: FieldConfig[];
+};
 
 const Admin = () => {
-  const navigate = useNavigate();
+  const { logout } = useAuth();
   const { user } = useAppSelector((state) => state.auth);
-  const { logout: handleLogout } = useAuth();
-  const { t } = useLanguage();
-  const [activeTab, setActiveTab] = useState<'pilot' | 'shop'>('pilot');
-  const [sidebarOpen, setSidebarOpen] = useState(true);
 
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    if (window.innerWidth < 768) {
-      setSidebarOpen(false);
-    }
-  }, []);
-
-  const menuItems = [
+  const entities: EntityConfig[] = useMemo(() => [
     {
-      id: 'pilot',
-      label: t('明星机长档案管理', 'Pilot Archive Management'),
-      icon: <Plane className="w-5 h-5" />
+      key: 'students',
+      label: '学员信息',
+      endpoint: '/admin/students',
+      columns: ['id', 'name', 'birthDate', 'school', 'gradeLevel', 'guardianName'],
+      fields: [
+        { key: 'name', label: '姓名', type: 'text', required: true },
+        { key: 'birthDate', label: '出生日期', type: 'date', required: true },
+        { key: 'school', label: '学校', type: 'text' },
+        { key: 'gradeLevel', label: '年级', type: 'number' },
+        { key: 'photoUrl', label: '头像URL', type: 'text' },
+        { key: 'homeAddress', label: '家庭地址', type: 'textarea' },
+        { key: 'guardianName', label: '监护人姓名', type: 'text' },
+        { key: 'guardianEmployer', label: '监护人单位', type: 'text' },
+        { key: 'guardianJobTitle', label: '监护人职务', type: 'text' },
+        { key: 'guardianPhone', label: '监护人电话', type: 'text' },
+        { key: 'idNumber', label: '证件号', type: 'text' },
+      ]
     },
     {
-      id: 'shop',
-      label: t('电子商城管理', 'Store Management'),
-      icon: <ShoppingBag className="w-5 h-5" />
+      key: 'exam-questions',
+      label: '题库',
+      endpoint: '/admin/exam-questions',
+      columns: ['id', 'questionText', 'correctOption', 'difficulty', 'points', 'isActive'],
+      fields: [
+        { key: 'questionText', label: '题目', type: 'textarea', required: true },
+        { key: 'optionA', label: '选项A', type: 'text', required: true },
+        { key: 'optionB', label: '选项B', type: 'text', required: true },
+        { key: 'optionC', label: '选项C', type: 'text', required: true },
+        { key: 'correctOption', label: '正确答案', type: 'select', required: true, options: ['A', 'B', 'C'] },
+        { key: 'difficulty', label: '难度', type: 'select', options: ['EASY', 'MEDIUM', 'HARD'] },
+        { key: 'points', label: '分值', type: 'number' },
+        { key: 'explanation', label: '解析', type: 'textarea' },
+        { key: 'isActive', label: '是否启用', type: 'checkbox' },
+      ]
+    },
+    {
+      key: 'exams',
+      label: '考试配置',
+      endpoint: '/admin/exams',
+      columns: ['id', 'title', 'totalQuestions', 'passingScore', 'durationMinutes', 'isActive'],
+      fields: [
+        { key: 'title', label: '考试名称', type: 'text', required: true },
+        { key: 'description', label: '描述', type: 'textarea' },
+        { key: 'totalQuestions', label: '题量', type: 'number' },
+        { key: 'durationMinutes', label: '时长(分钟)', type: 'number' },
+        { key: 'passingScore', label: '及格分', type: 'number' },
+        { key: 'maxAttempts', label: '最大次数', type: 'number' },
+        { key: 'isActive', label: '是否启用', type: 'checkbox' },
+        { key: 'startDate', label: '开始时间', type: 'datetime' },
+        { key: 'endDate', label: '结束时间', type: 'datetime' },
+      ]
+    },
+    {
+      key: 'exam-attempts',
+      label: '考试记录',
+      endpoint: '/admin/exam-attempts',
+      columns: ['id', 'studentName', 'score', 'totalScore', 'passed', 'status'],
+      fields: [
+        { key: 'studentId', label: '学员ID', type: 'number' },
+        { key: 'examId', label: '考试ID', type: 'number' },
+        { key: 'studentName', label: '学员姓名', type: 'text', required: true },
+        { key: 'startedAt', label: '开始时间', type: 'datetime' },
+        { key: 'submittedAt', label: '提交时间', type: 'datetime' },
+        { key: 'score', label: '得分', type: 'number' },
+        { key: 'totalScore', label: '总分', type: 'number' },
+        { key: 'passed', label: '是否通过', type: 'checkbox' },
+        { key: 'questionIds', label: '题目ID列表(JSON)', type: 'json' },
+        { key: 'answers', label: '答题(JSON)', type: 'json' },
+        { key: 'durationSeconds', label: '用时(秒)', type: 'number' },
+        { key: 'status', label: '状态', type: 'select', options: ['IN_PROGRESS', 'COMPLETED', 'ABANDONED', 'TIMED_OUT'] },
+      ]
+    },
+    {
+      key: 'exam-results',
+      label: '答题明细',
+      endpoint: '/admin/exam-results',
+      columns: ['id', 'attemptId', 'questionId', 'selectedOption', 'isCorrect', 'pointsEarned'],
+      fields: [
+        { key: 'attemptId', label: '考试记录ID', type: 'number', required: true },
+        { key: 'questionId', label: '题目ID', type: 'number', required: true },
+        { key: 'selectedOption', label: '选择答案', type: 'select', options: ['A', 'B', 'C'] },
+        { key: 'isCorrect', label: '是否正确', type: 'checkbox' },
+        { key: 'pointsEarned', label: '得分', type: 'number' },
+        { key: 'timeSpent', label: '用时(秒)', type: 'number' },
+      ]
+    },
+  ], []);
+
+  const [active, setActive] = useState(entities[0]);
+  const [rows, setRows] = useState<any[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingRow, setEditingRow] = useState<any | null>(null);
+  const [formValues, setFormValues] = useState<Record<string, any>>({});
+
+  const loadData = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await api.get(active.endpoint);
+      setRows(Array.isArray(res.data) ? res.data : []);
+    } catch (err: any) {
+      setError(err?.message || '加载失败');
+    } finally {
+      setLoading(false);
     }
-  ];
+  };
 
-  // 明星机长档案管理内容
-  const PilotAssistant = () => (
-    <div className="space-y-6">
-      <div className="glass-effect rounded-2xl p-6">
-        <h3 className="text-xl font-semibold mb-6 flex items-center gap-2">
-          <Award className="w-6 h-6 text-cyan-400" />
-          {t('明星机长档案管理', 'Pilot Archive Management')}
-        </h3>
+  useEffect(() => {
+    loadData();
+  }, [active.key]);
 
-        {/* 档案概览 */}
-        <div className="grid md:grid-cols-4 gap-4 mb-8">
-          {[
-            { level: t('在档机长', 'Active Pilots'), count: 156, color: 'bg-cyan-400' },
-            { level: t('训练中', 'In Training'), count: 89, color: 'bg-blue-400' },
-            { level: t('已结业', 'Graduated'), count: 45, color: 'bg-purple-400' },
-            { level: t('明星机长', 'Star Pilots'), count: 12, color: 'bg-yellow-400' }
-          ].map((item) => (
-            <div key={item.level} className="bg-white/5 rounded-xl p-4 text-center">
-              <div className={`w-12 h-12 ${item.color} rounded-full mx-auto mb-3 flex items-center justify-center`}>
-                <Plane className="w-6 h-6 text-white" />
-              </div>
-              <div className="text-2xl font-bold mb-1">{item.count}</div>
-              <div className="text-sm text-gray-400">{item.level}</div>
-            </div>
-          ))}
-        </div>
+  const openCreate = () => {
+    setEditingRow(null);
+    const initial: Record<string, any> = {};
+    active.fields.forEach((f) => {
+      if (f.type === 'checkbox') initial[f.key] = false;
+      else initial[f.key] = '';
+    });
+    setFormValues(initial);
+    setIsModalOpen(true);
+  };
 
-        {/* 重点档案 */}
-        <div className="space-y-4">
-          <h4 className="font-semibold text-lg">{t('重点档案', 'Featured Records')}</h4>
-          {[
-            { name: '张三', course: '歼20模拟驾驶', progress: 85, status: 'training' },
-            { name: '李四', course: '航空知识基础', progress: 100, status: 'graduated' },
-            { name: '王五', course: '无人机操作', progress: 45, status: 'training' }
-          ].map((student, index) => (
-            <div key={index} className="bg-white/5 rounded-lg p-4 flex items-center justify-between">
-              <div className="flex-1">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="font-medium">{student.name}</span>
-                  <span className="text-sm text-gray-400">
-                    {t(student.course, student.course === '歼20模拟驾驶'
-                      ? 'J-20 Simulator Training'
-                      : student.course === '航空知识基础'
-                        ? 'Aviation Fundamentals'
-                        : 'Drone Operations')}
-                  </span>
-                </div>
-                <div className="w-full bg-gray-700 rounded-full h-2">
-                  <div
-                    className={`h-2 rounded-full ${student.progress === 100 ? 'bg-green-400' : 'bg-cyan-400'}`}
-                    style={{ width: `${student.progress}%` }}
-                  />
-                </div>
-              </div>
-              <div className="ml-4 text-right">
-                <span className={`text-sm px-3 py-1 rounded-full ${
-                  student.status === 'graduated' ? 'bg-green-400/20 text-green-400' : 'bg-cyan-400/20 text-cyan-400'
-                }`}>
-                  {student.status === 'graduated' ? t('已结业', 'Graduated') : t('训练中', 'In Training')}
-                </span>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
+  const openEdit = (row: any) => {
+    setEditingRow(row);
+    const initial: Record<string, any> = {};
+    active.fields.forEach((f) => {
+      const value = row?.[f.key];
+      if (f.type === 'date' && value) {
+        initial[f.key] = new Date(value).toISOString().slice(0, 10);
+      } else if (f.type === 'datetime' && value) {
+        const date = new Date(value);
+        const offset = date.getTimezoneOffset();
+        const local = new Date(date.getTime() - offset * 60000).toISOString().slice(0, 16);
+        initial[f.key] = local;
+      } else if (f.type === 'json') {
+        initial[f.key] = value ? JSON.stringify(value, null, 2) : '';
+      } else if (f.type === 'checkbox') {
+        initial[f.key] = Boolean(value);
+      } else {
+        initial[f.key] = value ?? '';
+      }
+    });
+    setFormValues(initial);
+    setIsModalOpen(true);
+  };
 
-  // 电子商城管理内容
-  const ShopManagement = () => (
-    <div className="space-y-6">
-      <div className="glass-effect rounded-2xl p-6">
-        <h3 className="text-xl font-semibold mb-6 flex items-center gap-2">
-          <Package className="w-6 h-6 text-cyan-400" />
-          {t('电子商城后台管理', 'Store Admin Dashboard')}
-        </h3>
+  const buildPayload = (values: Record<string, any>, includeEmpty = false) => {
+    const payload: Record<string, any> = {};
+    for (const field of active.fields) {
+      let value = values[field.key];
+      const isEmpty = value === '' || value === null || value === undefined;
+      if (isEmpty && !includeEmpty) continue;
+      if (field.type === 'number') {
+        value = value === '' ? null : Number(value);
+      }
+      if (field.type === 'checkbox') {
+        value = Boolean(value);
+      }
+      if (field.type === 'date' && value) {
+        value = new Date(value).toISOString();
+      }
+      if (field.type === 'datetime' && value) {
+        value = new Date(value).toISOString();
+      }
+      if (field.type === 'json') {
+        if (value === '') {
+          value = null;
+        } else {
+          value = JSON.parse(value);
+        }
+      }
+      payload[field.key] = value;
+    }
+    return payload;
+  };
 
-        {/* 商城统计 */}
-        <div className="grid md:grid-cols-4 gap-4 mb-8">
-          {[
-            { label: t('在售商品', 'Active Products'), value: '156', change: '+5', icon: <Package className="w-5 h-5" /> },
-            { label: t('待处理订单', 'Pending Orders'), value: '23', change: '', icon: <ClipboardCheck className="w-5 h-5" /> },
-            { label: t('本月销售额', 'Monthly Sales'), value: '¥89,500', change: '+15%', icon: <TrendingUp className="w-5 h-5" /> },
-            { label: t('库存预警', 'Low Stock'), value: '8', change: '-2', icon: <ShoppingBag className="w-5 h-5" /> }
-          ].map((item) => (
-            <div key={item.label} className="bg-white/5 rounded-xl p-4">
-              <div className="flex items-center justify-between mb-3">
-                <div className="p-2 bg-cyan-400/10 rounded-lg text-cyan-400">
-                  {item.icon}
-                </div>
-                {item.change && (
-                  <span className={`text-xs px-2 py-1 rounded ${
-                    item.change.startsWith('+') ? 'bg-green-400/20 text-green-400' : 'bg-red-400/20 text-red-400'
-                  }`}>
-                    {item.change}
-                  </span>
-                )}
-              </div>
-              <div className="text-2xl font-bold mb-1">{item.value}</div>
-              <div className="text-sm text-gray-400">{item.label}</div>
-            </div>
-          ))}
-        </div>
+  const handleSubmit = async () => {
+    setError(null);
+    try {
+      const payload = buildPayload(formValues, !editingRow);
+      for (const field of active.fields) {
+        if (field.required && (payload[field.key] === undefined || payload[field.key] === null || payload[field.key] === '')) {
+          throw new Error(`${field.label}为必填项`);
+        }
+      }
+      if (editingRow) {
+        await api.put(`${active.endpoint}/${editingRow.id}`, payload);
+      } else {
+        await api.post(active.endpoint, payload);
+      }
+      setIsModalOpen(false);
+      await loadData();
+    } catch (err: any) {
+      setError(err?.message || '提交失败');
+    }
+  };
 
-        {/* 最近订单 */}
-        <div>
-          <h4 className="font-semibold text-lg mb-4">{t('最近订单', 'Recent Orders')}</h4>
-          <div className="space-y-3">
-            {[
-              { id: 'ORD-2026-001', customer: '张三', items: '歼20模型 x1', amount: '¥299', status: 'pending' },
-              { id: 'ORD-2026-002', customer: '李四', items: '航空书籍套装 x1', amount: '¥158', status: 'shipped' },
-              { id: 'ORD-2026-003', customer: '王五', items: '无人机配件 x3', amount: '¥567', status: 'completed' }
-            ].map((order) => (
-              <div key={order.id} className="bg-white/5 rounded-lg p-4 flex items-center justify-between">
-                <div>
-                  <div className="font-medium">{order.id}</div>
-                  <div className="text-sm text-gray-400">
-                    {order.customer} - {t(order.items, order.items === '歼20模型 x1'
-                      ? 'J-20 Model x1'
-                      : order.items === '航空书籍套装 x1'
-                        ? 'Aviation Book Set x1'
-                        : 'Drone Accessories x3')}
-                  </div>
-                </div>
-                <div className="text-right">
-                  <div className="font-medium">{order.amount}</div>
-                  <span className={`text-xs px-2 py-1 rounded ${
-                    order.status === 'pending' ? 'bg-yellow-400/20 text-yellow-400' :
-                    order.status === 'shipped' ? 'bg-blue-400/20 text-blue-400' :
-                    'bg-green-400/20 text-green-400'
-                  }`}>
-                    {order.status === 'pending'
-                      ? t('待发货', 'Pending')
-                      : order.status === 'shipped'
-                        ? t('已发货', 'Shipped')
-                        : t('已完成', 'Completed')}
-                  </span>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* 快捷操作 */}
-        <div className="mt-8 grid md:grid-cols-3 gap-4">
-          <button className="bg-white/5 hover:bg-white/10 rounded-xl p-4 text-left transition-colors">
-            <ShoppingBag className="w-6 h-6 text-cyan-400 mb-2" />
-            <div className="font-medium">{t('商品管理', 'Product Management')}</div>
-            <div className="text-sm text-gray-400">{t('添加、编辑商品', 'Add and edit products')}</div>
-          </button>
-          <button className="bg-white/5 hover:bg-white/10 rounded-xl p-4 text-left transition-colors">
-            <ClipboardCheck className="w-6 h-6 text-purple-400 mb-2" />
-            <div className="font-medium">{t('订单处理', 'Order Processing')}</div>
-            <div className="text-sm text-gray-400">{t('查看、处理订单', 'View and handle orders')}</div>
-          </button>
-          <button className="bg-white/5 hover:bg-white/10 rounded-xl p-4 text-left transition-colors">
-            <Settings className="w-6 h-6 text-green-400 mb-2" />
-            <div className="font-medium">{t('商城设置', 'Store Settings')}</div>
-            <div className="text-sm text-gray-400">{t('配置商城参数', 'Configure store settings')}</div>
-          </button>
-        </div>
-      </div>
-    </div>
-  );
+  const handleDelete = async (row: any) => {
+    if (!confirm(`确认删除 ${active.label} ID=${row.id}？`)) return;
+    setError(null);
+    try {
+      await api.delete(`${active.endpoint}/${row.id}`);
+      await loadData();
+    } catch (err: any) {
+      setError(err?.message || '删除失败');
+    }
+  };
 
   return (
-    <div className="min-h-screen bg-[#0a0a1a]">
-      {/* Header */}
-      <header className="glass-effect border-b border-gray-800 fixed top-0 left-0 right-0 z-40">
-        <div className="container mx-auto px-3 md:px-4 h-16 md:h-20 flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            <button
-              onClick={() => setSidebarOpen(!sidebarOpen)}
-              className="p-2 hover:bg-white/10 rounded-lg transition-colors"
-            >
-              {sidebarOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-            </button>
-            <Link to="/" className="flex items-center gap-3 group">
-              <div className="relative w-12 h-12 md:w-14 md:h-14 overflow-hidden rounded-xl ring-3 ring-cyan-400/40 shadow-[0_0_20px_rgba(6,182,212,0.4)] transition-all duration-300 group-hover:shadow-[0_0_35px_rgba(6,182,212,0.7)] group-hover:ring-cyan-400/70 group-hover:scale-105">
-                <img src={logo} alt="Qifei Logo" className="w-full h-full object-cover" />
-                <div className="absolute inset-0 bg-gradient-to-br from-cyan-400/20 to-purple-400/20 pointer-events-none" />
-              </div>
-              <div>
-                <h1 className="text-base md:text-lg font-bold gradient-text">
-                  {t('后台管理系统', 'Admin System')}
-                </h1>
-                <p className="text-xs text-gray-400">
-                  {t('欢迎回来', 'Welcome back')}, {user?.name || t('管理员', 'Admin')}
-                </p>
-              </div>
-            </Link>
+    <div className="min-h-screen bg-[#0a0a1a] text-white">
+      <header className="border-b border-white/10 bg-black/20 backdrop-blur">
+        <div className="container mx-auto px-4 py-4 flex items-center justify-between">
+          <div>
+            <h1 className="text-xl font-bold">后台管理</h1>
+            <p className="text-sm text-gray-400">欢迎回来，{user?.name || '管理员'}</p>
           </div>
-
-          <div className="flex items-center gap-4">
-            <button className="p-2 hover:bg-white/10 rounded-lg transition-colors relative">
-              <Bell className="w-5 h-5" />
-              <span className="absolute top-1 right-1 w-2 h-2 bg-red-400 rounded-full"></span>
+          <div className="flex items-center gap-3">
+            <button
+              onClick={loadData}
+              className="px-3 py-2 text-sm rounded-lg bg-white/10 hover:bg-white/20 flex items-center gap-2"
+            >
+              <RefreshCw className="w-4 h-4" />
+              刷新
             </button>
             <button
-              onClick={handleLogout}
-              className="flex items-center gap-2 px-4 py-2 bg-red-400/10 text-red-400 rounded-lg hover:bg-red-400/20 transition-colors"
+              onClick={logout}
+              className="px-3 py-2 text-sm rounded-lg bg-red-500/20 text-red-200 hover:bg-red-500/30 flex items-center gap-2"
             >
               <LogOut className="w-4 h-4" />
-              <span>{t('退出', 'Sign out')}</span>
+              退出
             </button>
           </div>
         </div>
       </header>
 
-      <div className="flex pt-16 md:pt-20">
-        {/* Sidebar */}
-        {sidebarOpen && (
-          <aside className="w-64 fixed left-0 top-16 md:top-20 bottom-0 glass-effect border-r border-gray-800 overflow-y-auto z-40">
-            <nav className="p-4 space-y-2">
-              {menuItems.map((item) => (
-                <button
-                  key={item.id}
-                  onClick={() => setActiveTab(item.id as 'pilot' | 'shop')}
-                  className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${
-                    activeTab === item.id
-                      ? 'bg-cyan-400/20 text-cyan-400'
-                      : 'hover:bg-white/10 text-gray-400'
-                  }`}
-                >
-                  {item.icon}
-                  <span>{item.label}</span>
-                </button>
-              ))}
-            </nav>
-          </aside>
-        )}
+      <div className="container mx-auto px-4 py-6 grid lg:grid-cols-[220px_1fr] gap-6">
+        <aside className="bg-white/5 rounded-2xl p-3 h-fit">
+          {entities.map((item) => (
+            <button
+              key={item.key}
+              onClick={() => setActive(item)}
+              className={`w-full text-left px-4 py-3 rounded-xl mb-2 transition-colors ${
+                active.key === item.key ? 'bg-cyan-400/20 text-cyan-200' : 'hover:bg-white/10 text-gray-300'
+              }`}
+            >
+              {item.label}
+            </button>
+          ))}
+        </aside>
 
-        {/* Main Content */}
-        <main className={`flex-1 p-4 md:p-8 transition-all ${sidebarOpen ? 'md:ml-64' : 'md:ml-0'}`}>
-          {/* 明星机长档案管理 */}
-          {activeTab === 'pilot' && <PilotAssistant />}
+        <section className="bg-white/5 rounded-2xl p-6">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-lg font-semibold">{active.label}</h2>
+            <button
+              onClick={openCreate}
+              className="px-3 py-2 text-sm rounded-lg bg-cyan-500/20 text-cyan-200 hover:bg-cyan-500/30 flex items-center gap-2"
+            >
+              <Plus className="w-4 h-4" />
+              新增
+            </button>
+          </div>
 
-          {/* 电子商城管理 */}
-          {activeTab === 'shop' && <ShopManagement />}
-        </main>
+          {error && <div className="mb-4 text-sm text-red-300">{error}</div>}
+
+          <div className="overflow-auto border border-white/10 rounded-xl">
+            <table className="min-w-full text-sm">
+              <thead className="bg-white/5">
+                <tr>
+                  {active.columns.map((col) => (
+                    <th key={col} className="px-3 py-2 text-left font-medium text-gray-300">{col}</th>
+                  ))}
+                  <th className="px-3 py-2 text-left font-medium text-gray-300">操作</th>
+                </tr>
+              </thead>
+              <tbody>
+                {loading ? (
+                  <tr>
+                    <td colSpan={active.columns.length + 1} className="px-3 py-6 text-center text-gray-400">
+                      加载中...
+                    </td>
+                  </tr>
+                ) : rows.length === 0 ? (
+                  <tr>
+                    <td colSpan={active.columns.length + 1} className="px-3 py-6 text-center text-gray-400">
+                      暂无数据
+                    </td>
+                  </tr>
+                ) : (
+                  rows.map((row) => (
+                    <tr key={row.id} className="border-t border-white/10">
+                      {active.columns.map((col) => (
+                        <td key={col} className="px-3 py-2 text-gray-200">
+                          {String(row[col] ?? '')}
+                        </td>
+                      ))}
+                      <td className="px-3 py-2">
+                        <div className="flex items-center gap-2">
+                          <button
+                            onClick={() => openEdit(row)}
+                            className="px-2 py-1 rounded bg-white/10 hover:bg-white/20 flex items-center gap-1"
+                          >
+                            <Edit3 className="w-3 h-3" />
+                            编辑
+                          </button>
+                          <button
+                            onClick={() => handleDelete(row)}
+                            className="px-2 py-1 rounded bg-red-500/20 text-red-200 hover:bg-red-500/30 flex items-center gap-1"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                            删除
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </section>
       </div>
+
+      {isModalOpen && (
+        <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
+          <div className="bg-[#0f172a] border border-white/10 rounded-2xl w-full max-w-3xl p-6">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-lg font-semibold">{editingRow ? '编辑' : '新增'}{active.label}</h3>
+              <button onClick={() => setIsModalOpen(false)} className="text-gray-400 hover:text-white">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="grid md:grid-cols-2 gap-4 max-h-[60vh] overflow-auto pr-2">
+              {active.fields.map((field) => (
+                <div key={field.key} className={field.type === 'textarea' || field.type === 'json' ? 'md:col-span-2' : ''}>
+                  <label className="block text-sm text-gray-300 mb-2">
+                    {field.label}{field.required ? ' *' : ''}
+                  </label>
+                  {field.type === 'textarea' || field.type === 'json' ? (
+                    <textarea
+                      value={formValues[field.key]}
+                      onChange={(e) => setFormValues((prev) => ({ ...prev, [field.key]: e.target.value }))}
+                      rows={field.type === 'json' ? 6 : 3}
+                      className="w-full rounded-lg bg-white/5 border border-white/10 px-3 py-2 text-sm"
+                    />
+                  ) : field.type === 'select' ? (
+                    <select
+                      value={formValues[field.key]}
+                      onChange={(e) => setFormValues((prev) => ({ ...prev, [field.key]: e.target.value }))}
+                      className="w-full rounded-lg bg-white/5 border border-white/10 px-3 py-2 text-sm"
+                    >
+                      <option value="">请选择</option>
+                      {field.options?.map((opt) => (
+                        <option key={opt} value={opt}>{opt}</option>
+                      ))}
+                    </select>
+                  ) : field.type === 'checkbox' ? (
+                    <label className="inline-flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(formValues[field.key])}
+                        onChange={(e) => setFormValues((prev) => ({ ...prev, [field.key]: e.target.checked }))}
+                        className="w-4 h-4"
+                      />
+                      <span className="text-sm text-gray-300">启用</span>
+                    </label>
+                  ) : (
+                    <input
+                      type={field.type === 'number' ? 'number' : field.type === 'date' ? 'date' : field.type === 'datetime' ? 'datetime-local' : 'text'}
+                      value={formValues[field.key]}
+                      onChange={(e) => setFormValues((prev) => ({ ...prev, [field.key]: e.target.value }))}
+                      className="w-full rounded-lg bg-white/5 border border-white/10 px-3 py-2 text-sm"
+                    />
+                  )}
+                </div>
+              ))}
+            </div>
+
+            {error && <div className="mt-4 text-sm text-red-300">{error}</div>}
+
+            <div className="mt-6 flex items-center justify-end gap-3">
+              <button
+                onClick={() => setIsModalOpen(false)}
+                className="px-4 py-2 rounded-lg bg-white/10 hover:bg-white/20"
+              >
+                取消
+              </button>
+              <button
+                onClick={handleSubmit}
+                className="px-4 py-2 rounded-lg bg-cyan-500/30 text-cyan-100 hover:bg-cyan-500/40"
+              >
+                保存
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
