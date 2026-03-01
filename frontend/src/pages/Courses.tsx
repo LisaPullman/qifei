@@ -21,7 +21,8 @@ const courseTypeById: Record<number, Course['type']> = {
   5: 'BOOTCAMP',
   6: 'OFFLINE',
   7: 'OFFLINE',
-  8: 'OFFLINE'
+  8: 'OFFLINE',
+  9: 'ONLINE'
 };
 
 const parseDurationHours = (durationText: string) => {
@@ -64,6 +65,18 @@ const Courses = () => {
       instructor: course.instructor,
       coverImage: course.coverImage
     }));
+    // 添加航空英语课程
+    mockCourses.push({
+      id: 9,
+      title: '航空英语',
+      description: '专业航空英语培训，提升航空航天领域英语沟通能力',
+      type: 'ONLINE',
+      price: 3999,
+      durationHours: 40,
+      instructor: '外籍教员',
+      coverImage: 'https://images.unsplash.com/photo-1569154941061-e231b4725ef1?w=800&q=80',
+      externalUrl: 'http://43.143.108.114:3000'
+    });
     setCourses(mockCourses);
     setLoading(false);
   }, []);
@@ -144,6 +157,15 @@ const Courses = () => {
               <FileText className="w-5 h-5" />
               {t('考试中心', 'Exam Center')}
             </button>
+            <a
+              href="http://43.143.108.114:3000"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-2 px-6 py-3 rounded-full font-medium transition-all glass-effect text-gray-400 hover:text-white"
+            >
+              <FileText className="w-5 h-5" />
+              {t('航空英语', 'Aviation English')}
+            </a>
           </div>
         </div>
       </section>

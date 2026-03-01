@@ -9,6 +9,7 @@ export type Course = {
   durationHours: number;
   instructor: string;
   coverImage?: string | null;
+  externalUrl?: string;
 };
 
 const typeLabels: Record<Course['type'], string> = {
@@ -20,7 +21,11 @@ const typeLabels: Record<Course['type'], string> = {
 const CourseCard = ({ course, onEnroll }: { course: Course; onEnroll?: () => void }) => {
   const handleEnroll = (e: React.MouseEvent) => {
     e.preventDefault();
-    onEnroll?.();
+    if (course.externalUrl) {
+      window.open(course.externalUrl, '_blank');
+    } else {
+      onEnroll?.();
+    }
   };
 
   return (

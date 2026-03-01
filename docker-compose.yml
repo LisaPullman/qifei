@@ -1,8 +1,6 @@
-version: '3.9'
-
 services:
   db:
-    image: postgres:15-alpine
+    image: postgres:16-alpine
     container_name: aerospace-db
     environment:
       POSTGRES_DB: aerospace
@@ -61,7 +59,7 @@ services:
     ports:
       - '${BACKEND_PORT:-4000}:4000'
     healthcheck:
-      test: ['CMD', 'wget', '--quiet', '--tries=1', '--spider', 'http://localhost:4000/health']
+      test: ['CMD', 'wget', '--spider', '-q', 'http://localhost:4000/health']
       interval: 30s
       timeout: 10s
       retries: 3
@@ -78,7 +76,7 @@ services:
     container_name: aerospace-frontend
     depends_on:
       backend:
-        condition: service_healthy
+        condition: service_started
     ports:
       - '${FRONTEND_PORT:-8080}:80'
     healthcheck:
