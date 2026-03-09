@@ -56,7 +56,25 @@
       "Bash(docker exec aerospace-frontend grep -o \"43.143.108.114:3000\" /usr/share/nginx/html/assets/Courses-CHzPnVEj.js || echo \"URL not found\")",
       "Bash(docker-compose down && docker system prune -f && docker-compose up -d --build --force-recreate)",
       "Bash(docker-compose up -d --no-build --no-deps backend db redis && docker-compose up -d --build frontend)",
-      "Bash(docker-compose logs --tail=20 backend)"
+      "Bash(docker-compose logs --tail=20 backend)",
+      "Bash(npx prisma:*)",
+      "Bash(npm install:*)",
+      "Bash(node:*)",
+      "Bash(npm run:*)",
+      "Bash(pnpm:*)",
+      "Bash(curl:*)",
+      "Bash(ls:*)",
+      "Bash(lsof:*)",
+      "mcp__chrome-devtools__navigate_page",
+      "mcp__chrome-devtools__take_screenshot",
+      "mcp__chrome-devtools__take_snapshot",
+      "mcp__chrome-devtools__evaluate_script",
+      "mcp__playwright__browser_navigate",
+      "mcp__playwright__browser_evaluate",
+      "mcp__playwright__browser_take_screenshot",
+      "Bash(wc:*)",
+      "Bash(cloc:*)",
+      "Bash(git add:*)"
     ]
   }
 }

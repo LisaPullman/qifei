@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PWA 功能测试 - 起飞航空航天</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: linear-gradient(135deg, #0ea5e9 0%, #8b5cf6 100%);
+      min-height: 100vh;
+      padding: 20px;
+      color: #fff;
+    }
+
+    .container {
+      max-width: 800px;
+      margin: 0 auto;
+    }
+
+    h1 {
+      text-align: center;
+      margin-bottom: 30px;
+      font-size: 2.5em;
+      text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+    }
+
+    .test-card {
+      background: rgba(255, 255, 255, 0.1);
+      backdrop-filter: blur(10px);
+      border-radius: 16px;
+      padding: 24px;
+      margin-bottom: 20px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+
+    .test-card h2 {
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .status {
+      display: inline-block;
+      padding: 6px 12px;
+      border-radius: 20px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .status.pass {
+      background: #10b981;
+      color: white;
+    }
+
+    .status.fail {
+      background: #ef4444;
+      color: white;
+    }
+
+    .status.pending {
+      background: #f59e0b;
+      color: white;
+    }
+
+    .test-list {
+      list-style: none;
+    }
+
+    .test-list li {
+      padding: 10px 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .test-list li:last-child {
+      border-bottom: none;
+    }
+
+    .icon {
+      font-size: 20px;
+    }
+
+    .actions {
+      margin-top: 20px;
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      padding: 12px 24px;
+      border: none;
+      border-radius: 8px;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.3s;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn-primary {
+      background: white;
+      color: #0ea5e9;
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 20px rgba(0,0,0,0.3);
+    }
+
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.2);
+      color: white;
+    }
+
+    .btn-secondary:hover {
+      background: rgba(255, 255, 255, 0.3);
+    }
+
+    .info-box {
+      background: rgba(59, 130, 246, 0.2);
+      border: 1px solid rgba(59, 130, 246, 0.5);
+      border-radius: 8px;
+      padding: 16px;
+      margin-top: 20px;
+    }
+
+    .info-box h3 {
+      margin-bottom: 8px;
+    }
+
+    #log {
+      background: rgba(0, 0, 0, 0.3);
+      border-radius: 8px;
+      padding: 16px;
+      margin-top: 20px;
+      max-height: 300px;
+      overflow-y: auto;
+      font-family: 'Monaco', 'Courier New', monospace;
+      font-size: 14px;
+    }
+
+    #log div {
+      padding: 4px 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    #log div:last-child {
+      border-bottom: none;
+    }
+
+    .timestamp {
+      color: rgba(255, 255, 255, 0.6);
+      margin-right: 10px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🚀 起飞航空航天 PWA 测试</h1>
+
+    <div class="test-card">
+      <h2>📱 PWA 功能检测</h2>
+      <ul class="test-list">
+        <li>
+          <span class="icon">📲</span>
+          <span>Service Worker 支持:</span>
+          <span class="status" id="sw-support">检测中...</span>
+        </li>
+        <li>
+          <span class="icon">📦</span>
+          <span>Manifest 配置:</span>
+          <span class="status" id="manifest-status">检测中...</span>
+        </li>
+        <li>
+          <span class="icon">🔄</span>
+          <span>Service Worker 状态:</span>
+          <span class="status" id="sw-status">检测中...</span>
+        </li>
+        <li>
+          <span class="icon">💾</span>
+          <span>缓存存储:</span>
+          <span class="status" id="cache-status">检测中...</span>
+        </li>
+        <li>
+          <span class="icon">📴</span>
+          <span>离线可用性:</span>
+          <span class="status" id="offline-status">检测中...</span>
+        </li>
+      </ul>
+    </div>
+
+    <div class="test-card">
+      <h2>📊 应用信息</h2>
+      <ul class="test-list">
+        <li>
+          <span class="icon">📝</span>
+          <span>应用名称: <strong id="app-name">加载中...</strong></span>
+        </li>
+        <li>
+          <span class="icon">🎨</span>
+          <span>主题颜色: <strong id="theme-color">加载中...</strong></span>
+        </li>
+        <li>
+          <span class="icon">🖼️</span>
+          <span>显示模式: <strong id="display-mode">加载中...</strong></span>
+        </li>
+        <li>
+          <span class="icon">🏠</span>
+          <span>起始路径: <strong id="start-url">加载中...</strong></span>
+        </li>
+      </ul>
+    </div>
+
+    <div class="test-card">
+      <h2>🛠️ 测试操作</h2>
+      <div class="actions">
+        <button class="btn btn-primary" onclick="refreshPage()">
+          <span>🔄</span> 刷新页面
+        </button>
+        <button class="btn btn-secondary" onclick="checkSW()">
+          <span>🔍</span> 检查 SW 状态
+        </button>
+        <button class="btn btn-secondary" onclick="clearCaches()">
+          <span>🗑️</span> 清除缓存
+        </button>
+        <button class="btn btn-secondary" onclick="testOffline()">
+          <span>📴</span> 测试离线
+        </button>
+        <button class="btn btn-secondary" onclick="installPWA()">
+          <span>📲</span> 安装应用
+        </button>
+      </div>
+
+      <div class="info-box">
+        <h3>💡 提示</h3>
+        <p>• 在移动设备上，可以通过"添加到主屏幕"来安装应用</p>
+        <p>• 在桌面浏览器上，点击地址栏的安装图标</p>
+        <p>• 打开 DevTools > Application 查看详细 PWA 信息</p>
+      </div>
+
+      <div id="log"></div>
+    </div>
+  </div>
+
+  <script>
+    const log = document.getElementById('log');
+
+    function addLog(message, type = 'info') {
+      const div = document.createElement('div');
+      const timestamp = new Date().toLocaleTimeString();
+      const icon = type === 'success' ? '✅' : type === 'error' ? '❌' : 'ℹ️';
+      div.innerHTML = `<span class="timestamp">[${timestamp}]</span>${icon} ${message}`;
+      log.appendChild(div);
+      log.scrollTop = log.scrollHeight;
+    }
+
+    async function checkPWA() {
+      addLog('开始 PWA 功能检测...');
+
+      // 检查 Service Worker 支持
+      const swSupport = 'serviceWorker' in navigator;
+      updateStatus('sw-support', swSupport, 'Service Worker 支持');
+      addLog(swSupport ? '✅ 支持 Service Worker' : '❌ 不支持 Service Worker', swSupport ? 'success' : 'error');
+
+      // 检查 Manifest
+      try {
+        const manifest = await fetch('/manifest.webmanifest').then(r => r.json());
+        updateStatus('manifest-status', true, 'Manifest 配置');
+        addLog('✅ Manifest 加载成功', 'success');
+
+        // 更新应用信息
+        document.getElementById('app-name').textContent = manifest.short_name || manifest.name;
+        document.getElementById('theme-color').textContent = manifest.theme_color;
+        document.getElementById('display-mode').textContent = manifest.display;
+        document.getElementById('start-url').textContent = manifest.start_url;
+      } catch (error) {
+        updateStatus('manifest-status', false, 'Manifest 配置');
+        addLog('❌ Manifest 加载失败', 'error');
+      }
+
+      // 检查 Service Worker 状态
+      if (swSupport) {
+        const registration = await navigator.serviceWorker.getRegistration();
+        if (registration) {
+          updateStatus('sw-status', true, '已激活');
+          addLog(`✅ Service Worker 已激活: ${registration.scope}`, 'success');
+
+          // 检查缓存
+          if ('caches' in window) {
+            const cacheNames = await caches.keys();
+            const hasCache = cacheNames.length > 0;
+            updateStatus('cache-status', hasCache, '缓存存储');
+            addLog(`💾 发现 ${cacheNames.length} 个缓存: ${cacheNames.join(', ')}`, hasCache ? 'success' : 'error');
+          }
+        } else {
+          updateStatus('sw-status', false, '未注册');
+          addLog('⚠️ Service Worker 未注册', 'error');
+        }
+      }
+
+      // 检查离线可用性
+      updateStatus('offline-status', navigator.onLine, '离线可用性');
+      addLog(navigator.onLine ? '📶 当前在线' : '📴 当前离线');
+
+      addLog('PWA 检测完成', 'success');
+    }
+
+    function updateStatus(id, isPass, label) {
+      const element = document.getElementById(id);
+      element.className = `status ${isPass ? 'pass' : 'fail'}`;
+      element.textContent = isPass ? `✅ ${label}` : `❌ ${label}`;
+    }
+
+    function refreshPage() {
+      addLog('🔄 刷新页面...');
+      location.reload();
+    }
+
+    async function checkSW() {
+      addLog('🔍 检查 Service Worker 状态...');
+
+      if ('serviceWorker' in navigator) {
+        const registrations = await navigator.serviceWorker.getRegistrations();
+        addLog(`发现 ${registrations.length} 个 Service Worker`, registrations.length > 0 ? 'success' : 'error');
+
+        registrations.forEach((reg, index) => {
+          addLog(`SW ${index + 1}: ${reg.scope} - ${reg.active?.state || 'inactive'}`, 'info');
+        });
+      } else {
+        addLog('❌ 浏览器不支持 Service Worker', 'error');
+      }
+    }
+
+    async function clearCaches() {
+      addLog('🗑️ 清除所有缓存...');
+
+      if ('caches' in window) {
+        try {
+          const cacheNames = await caches.keys();
+          await Promise.all(cacheNames.map(name => caches.delete(name)));
+          addLog(`✅ 已清除 ${cacheNames.length} 个缓存`, 'success');
+        } catch (error) {
+          addLog(`❌ 清除缓存失败: ${error.message}`, 'error');
+        }
+      } else {
+        addLog('❌ 浏览器不支持 Cache API', 'error');
+      }
+    }
+
+    async function testOffline() {
+      addLog('📴 测试离线功能...');
+
+      // 尝试从缓存加载一个资源
+      try {
+        const response = await fetch('/', { cache: 'only-if-cached' });
+        if (response.ok) {
+          addLog('✅ 离线功能正常，可以加载缓存资源', 'success');
+        } else {
+          addLog('⚠️ 离线功能测试：缓存资源不可用', 'error');
+        }
+      } catch (error) {
+        addLog('⚠️ 离线功能测试失败，可能需要先访问页面以建立缓存', 'error');
+      }
+    }
+
+    async function installPWA() {
+      addLog('📲 尝试安装 PWA...');
+
+      // 检查是否支持 beforeinstallprompt
+      if ('beforeinstallprompt' in window) {
+        addLog('✅ 支持 PWA 安装，等待用户触发安装', 'success');
+        addLog('💡 请点击地址栏的安装图标来安装应用', 'info');
+      } else {
+        addLog('ℹ️ 浏览器可能不支持 PWA 安装或已安装', 'info');
+        addLog('💡 在移动设备上，使用"添加到主屏幕"功能', 'info');
+      }
+
+      // 在支持的浏览器中显示安装提示
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.prompt();
+        addLog('📲 显示安装提示...', 'info');
+      });
+    }
+
+    // 页面加载时自动检测
+    window.addEventListener('load', () => {
+      setTimeout(checkPWA, 1000);
+    });
+
+    // 监听网络状态变化
+    window.addEventListener('online', () => {
+      addLog('📶 网络已连接', 'success');
+      updateStatus('offline-status', true, '离线可用性');
+    });
+
+    window.addEventListener('offline', () => {
+      addLog('📴 网络已断开', 'error');
+      updateStatus('offline-status', false, '离线可用性');
+    });
+  </script>
+</body>
+</html>

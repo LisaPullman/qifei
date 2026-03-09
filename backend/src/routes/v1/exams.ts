@@ -1,8 +1,12 @@
 import { Router } from 'express';
 
 import prisma from '../../config/prisma';
+import redis from '../../config/redis';
 import { asyncHandler } from '../../utils/asyncHandler';
 import { HttpError } from '../../utils/errors';
+import logger from '../../utils/logger';
+import { validate } from '../../middlewares/validate';
+import { startExamSchema, submitExamSchema } from '../../validators/examValidators';
 
 type QuestionRow = {
   id: number;
@@ -49,27 +53,110 @@ const ensureAsfcExam = async () => {
   });
 };
 
+/**
+ * Get random questions efficiently using caching
+ * This avoids the slow ORDER BY RANDOM() query
+ */
+const getRandomQuestions = async (count: number = 10): Promise<QuestionRow[]> => {
+  const CACHE_KEY = 'exam:random_questions';
+  const CACHE_TTL = 300; // 5 minutes
+
+  try {
+    // Try to get cached questions
+    const cached = await redis.get(CACHE_KEY);
+    if (cached) {
+      const cachedQuestions = JSON.parse(cached) as QuestionRow[];
+      // Shuffle and return the requested count
+      return shuffleArray(cachedQuestions).slice(0, count);
+    }
+
+    // If not cached, get all active questions (this is still faster than ORDER BY RANDOM())
+    const allQuestions = await prisma.examQuestion.findMany({
+      where: { isActive: true },
+      select: {
+        id: true,
+        questionText: true,
+        optionA: true,
+        optionB: true,
+        optionC: true,
+        points: true
+      }
+    });
+
+    if (allQuestions.length < count) {
+      throw new HttpError(`Not enough questions in the question bank. Have ${allQuestions.length}, need ${count}`, 500);
+    }
+
+    // Map to the expected format
+    const questions: QuestionRow[] = allQuestions.map(q => ({
+      id: q.id,
+      question_text: q.questionText,
+      option_a: q.optionA,
+      option_b: q.optionB,
+      option_c: q.optionC,
+      points: q.points
+    }));
+
+    // Cache all questions for future use
+    await redis.set(CACHE_KEY, JSON.stringify(questions), 'EX', CACHE_TTL);
+
+    // Shuffle and return the requested count
+    return shuffleArray(questions).slice(0, count);
+  } catch (error) {
+    logger.error('Error getting random questions:', error);
+    // Fallback to database query if cache fails
+    const allQuestions = await prisma.examQuestion.findMany({
+      where: { isActive: true },
+      select: {
+        id: true,
+        questionText: true,
+        optionA: true,
+        optionB: true,
+        optionC: true,
+        points: true
+      },
+      take: count * 3 // Get more than needed to ensure randomness
+    });
+
+    if (allQuestions.length < count) {
+      throw new HttpError('Not enough questions in the question bank', 500);
+    }
+
+    const questions: QuestionRow[] = allQuestions.map(q => ({
+      id: q.id,
+      question_text: q.questionText,
+      option_a: q.optionA,
+      option_b: q.optionB,
+      option_c: q.optionC,
+      points: q.points
+    }));
+
+    return shuffleArray(questions).slice(0, count);
+  }
+};
+
+/**
+ * Fisher-Yates shuffle algorithm for efficient randomization
+ */
+const shuffleArray = <T>(array: T[]): T[] => {
+  const shuffled = [...array];
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
+  return shuffled;
+};
+
 router.post(
   '/asfc/start',
+  validate(startExamSchema),
   asyncHandler(async (req, res) => {
-    const rawName = typeof req.body?.name === 'string' ? req.body.name : '';
-    const studentName = normalizeName(rawName);
-    if (!studentName) {
-      throw new HttpError('Name is required', 400);
-    }
-    if (studentName.length > 100) {
-      throw new HttpError('Name is too long', 400);
-    }
+    const studentName = req.body.name; // Already validated and normalized
 
     const exam = await ensureAsfcExam();
 
-    const questions = await prisma.$queryRaw<QuestionRow[]>`
-      SELECT id, question_text, option_a, option_b, option_c, points
-      FROM exam_questions
-      WHERE is_active = true
-      ORDER BY RANDOM()
-      LIMIT 10
-    `;
+    // Use optimized random question selection
+    const questions = await getRandomQuestions(10);
 
     if (questions.length < 10) {
       throw new HttpError('Not enough questions in the question bank', 500);
@@ -125,12 +212,14 @@ router.get(
 
 router.post(
   '/asfc/submit',
+  validate(submitExamSchema),
   asyncHandler(async (req, res) => {
-    const attemptId = Number(req.body?.attemptId);
-    const answers = Array.isArray(req.body?.answers) ? req.body.answers : [];
-    if (!attemptId || Number.isNaN(attemptId)) {
-      throw new HttpError('attemptId is required', 400);
-    }
+    const { attemptId, answers } = req.body; // Already validated
+
+    const attempt = await prisma.examAttempt.findUnique({
+      where: { id: attemptId },
+    });
+    if (!attempt) {
 
     const attempt = await prisma.examAttempt.findUnique({
       where: { id: attemptId },

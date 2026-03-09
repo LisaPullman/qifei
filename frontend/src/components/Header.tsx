@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, memo } from 'react';
 import { Menu, X, Search, Bell, Globe } from 'lucide-react';
 import { useLocation, Link, useNavigationType } from 'react-router-dom';
 import { navMenu } from '../data/aircraftData';
@@ -239,4 +239,8 @@ const Header = () => {
   );
 };
 
-export default Header;
+export default memo(Header, (prevProps, nextProps) => {
+  // Custom comparison function for memo
+  // Header only depends on context and router, so props are always the same
+  return true;
+});

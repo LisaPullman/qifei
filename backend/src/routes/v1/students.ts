@@ -3,6 +3,9 @@ import { Router } from 'express';
 import prisma from '../../config/prisma';
 import { asyncHandler } from '../../utils/asyncHandler';
 import { HttpError } from '../../utils/errors';
+import { cache, invalidateCache } from '../../middlewares/cache';
+import { validate } from '../../middlewares/validate';
+import { createStudentSchema, updateStudentSchema, studentParamsSchema } from '../../validators/studentValidators';
 
 const router = Router();
 
@@ -20,11 +23,26 @@ const ensureOwnership = async (
 
 router.get(
   '/',
+  cache({ ttl: 60, keyPrefix: 'students' }), // Cache for 1 minute
   asyncHandler(async (req, res) => {
     const isAdmin = req.user?.role === 'ADMIN' || !req.user;
     const students = await prisma.student.findMany({
       where: isAdmin ? undefined : { parentId: req.user!.id },
-      include: {
+      select: {
+        id: true,
+        name: true,
+        birthDate: true,
+        school: true,
+        gradeLevel: true,
+        photoUrl: true,
+        homeAddress: true,
+        guardianName: true,
+        guardianEmployer: true,
+        guardianJobTitle: true,
+        guardianPhone: true,
+        idNumber: true,
+        createdAt: true,
+        updatedAt: true,
         parent: {
           select: { id: true, name: true, phone: true }
         }
@@ -37,66 +55,36 @@ router.get(
 
 router.post(
   '/',
+  validate(createStudentSchema),
   asyncHandler(async (req, res) => {
-    const {
-      name,
-      birthDate,
-      school,
-      gradeLevel,
-      parentId,
-      photoUrl,
-      homeAddress,
-      guardianName,
-      guardianEmployer,
-      guardianJobTitle,
-      guardianPhone,
-      idNumber
-    } = req.body as {
-      name?: string;
-      birthDate?: string;
-      school?: string;
-      gradeLevel?: number;
-      parentId?: number;
-      photoUrl?: string;
-      homeAddress?: string;
-      guardianName?: string;
-      guardianEmployer?: string;
-      guardianJobTitle?: string;
-      guardianPhone?: string;
-      idNumber?: string;
-    };
-    if (!name || !birthDate) throw new HttpError('Missing fields', 400);
+    const data = req.body; // Already validated
 
     const isAdmin = req.user?.role === 'ADMIN' || !req.user;
-    const resolvedParentId = isAdmin ? parentId ?? req.user?.id : req.user!.id;
+    const resolvedParentId = isAdmin ? data.parentId ?? req.user?.id : req.user!.id;
 
     if (!resolvedParentId) throw new HttpError('Missing parentId', 400);
 
     const student = await prisma.student.create({
       data: {
+        ...data,
         parentId: resolvedParentId,
-        name,
-        birthDate: new Date(birthDate),
-        school,
-        gradeLevel,
-        photoUrl,
-        homeAddress,
-        guardianName,
-        guardianEmployer,
-        guardianJobTitle,
-        guardianPhone,
-        idNumber
+        birthDate: new Date(data.birthDate)
       }
     });
-    res.json(student);
+
+    // Invalidate cache
+    await invalidateCache('students:*');
+
+    res.json(student;
   })
 );
 
 router.get(
   '/:id',
+  validate(studentParamsSchema, 'params'),
   asyncHandler(async (req, res) => {
     const student = await ensureOwnership(
-      Number(req.params.id),
+      req.params.id, // Already converted to Number by schema
       req.user?.id,
       req.user?.role === 'ADMIN' || !req.user
     );
@@ -156,6 +144,10 @@ router.put(
         idNumber
       }
     });
+
+    // Invalidate cache
+    await invalidateCache('students:*');
+
     res.json(updated);
   })
 );
@@ -166,6 +158,10 @@ router.delete(
     const studentId = Number(req.params.id);
     await ensureOwnership(studentId, req.user?.id, req.user?.role === 'ADMIN' || !req.user);
     await prisma.student.delete({ where: { id: studentId } });
+
+    // Invalidate cache
+    await invalidateCache('students:*');
+
     res.json({ success: true });
   })
 );

@@ -15,6 +15,11 @@ enum QuestionDifficulty {
   HARD
 }
 
+enum UserRole {
+  ADMIN
+  USER
+}
+
 enum ExamAttemptStatus {
   IN_PROGRESS
   COMPLETED
@@ -22,8 +27,27 @@ enum ExamAttemptStatus {
   TIMED_OUT
 }
 
+model User {
+  id           Int       @id @default(autoincrement())
+  phone        String    @unique
+  passwordHash String    @map("password_hash")
+  name         String
+  email        String?   @unique
+  role         UserRole  @default(USER)
+  isActive     Boolean   @default(true) @map("is_active")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  students     Student[]
+
+  @@index([phone])
+  @@index([role])
+  @@map("users")
+}
+
 model Student {
   id                Int      @id @default(autoincrement())
+  userId            Int?     @map("user_id")
   name              String
   birthDate         DateTime @map("birth_date")
   school            String?
@@ -39,7 +63,10 @@ model Student {
   updatedAt         DateTime @updatedAt @map("updated_at")
 
   attempts          ExamAttempt[]
+  user              User?     @relation(fields: [userId], references: [id])
 
+  @@index([userId])
+  @@index([createdAt])
   @@map("students")
 }
 
@@ -59,6 +86,8 @@ model ExamQuestion {
 
   results       ExamResult[]
 
+  @@index([isActive])
+  @@index([difficulty])
   @@map("exam_questions")
 }
 
@@ -100,6 +129,12 @@ model ExamAttempt {
   exam            Exam?             @relation(fields: [examId], references: [id])
   results         ExamResult[]
 
+  @@index([studentId])
+  @@index([examId])
+  @@index([status])
+  @@index([submittedAt])
+  @@index([studentId, examId])
+  @@index([status, submittedAt])
   @@map("exam_attempts")
 }
 
@@ -116,5 +151,9 @@ model ExamResult {
   question       ExamQuestion @relation(fields: [questionId], references: [id])
 
   @@unique([attemptId, questionId])
+  @@index([attemptId])
+  @@index([questionId])
+  @@index([isCorrect])
+  @@index([attemptId, isCorrect])
   @@map("exam_results")
 }

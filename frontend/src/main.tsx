@@ -7,6 +7,9 @@ import App from './App.tsx';
 import { store } from './store';
 import { queryClient } from './services/queryClient';
 
+// Service Worker Registration for PWA
+import './registerSW';
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <Provider store={store}>

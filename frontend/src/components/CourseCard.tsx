@@ -1,4 +1,5 @@
 import { Clock, Users, Star, ArrowRight } from 'lucide-react';
+import { memo, useCallback } from 'react';
 
 export type Course = {
   id: number;
@@ -18,15 +19,15 @@ const typeLabels: Record<Course['type'], string> = {
   BOOTCAMP: '训练营'
 };
 
-const CourseCard = ({ course, onEnroll }: { course: Course; onEnroll?: () => void }) => {
-  const handleEnroll = (e: React.MouseEvent) => {
+const CourseCard = memo(({ course, onEnroll }: { course: Course; onEnroll?: () => void }) => {
+  const handleEnroll = useCallback((e: React.MouseEvent) => {
     e.preventDefault();
     if (course.externalUrl) {
       window.open(course.externalUrl, '_blank');
     } else {
       onEnroll?.();
     }
-  };
+  }, [course.externalUrl, onEnroll]);
 
   return (
     <div className="aircraft-card glass-effect rounded-2xl overflow-hidden scroll-reveal interactive shadow-lg hover:shadow-2xl">
@@ -84,6 +85,13 @@ const CourseCard = ({ course, onEnroll }: { course: Course; onEnroll?: () => voi
       </div>
     </div>
   );
-};
+}, (prevProps, nextProps) => {
+  // Only re-render if course or onEnroll changed
+  return prevProps.course.id === nextProps.course.id &&
+         prevProps.course.title === nextProps.course.title &&
+         prevProps.onEnroll === nextProps.onEnroll;
+});
+
+CourseCard.displayName = 'CourseCard';
 
 export default CourseCard;

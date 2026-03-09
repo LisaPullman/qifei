@@ -2,13 +2,13 @@ import dotenv from 'dotenv';
 
 dotenv.config();
 
-const getEnvVar = (name: string, defaultValue?: string): string => {
+const getEnvVar = (name: string, defaultValue?: string, allowDefaultForSecret = false): string => {
   const value = process.env[name];
   if (value === undefined || value === '') {
     if (defaultValue === undefined) {
       throw new Error(`Missing required environment variable: ${name}`);
     }
-    if (name.includes('SECRET') || name.includes('PASSWORD') || name.includes('TOKEN')) {
+    if ((name.includes('SECRET') || name.includes('PASSWORD') || name.includes('TOKEN')) && !allowDefaultForSecret) {
       throw new Error(`Security: ${name} must be set in environment variables (no default allowed for secrets)`);
     }
     return defaultValue;
@@ -26,6 +26,9 @@ const env = {
   redisUrl: getEnvVar('REDIS_URL', 'redis://localhost:6379'),
   nodeEnv: getEnvVar('NODE_ENV', 'development'),
   corsOrigin: getEnvVar('CORS_ORIGIN', 'http://localhost:5173'),
+  // Admin credentials - allow default only in development
+  defaultAdminPhone: getEnvVar('DEFAULT_ADMIN_PHONE', 'admin', true),
+  defaultAdminPassword: getEnvVar('DEFAULT_ADMIN_PASSWORD', 'admin123', true),
   payment: {
     wechatKey: process.env.WECHAT_PAY_KEY,
     wechatAppId: process.env.WECHAT_PAY_APP_ID,

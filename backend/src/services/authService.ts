@@ -1,19 +1,11 @@
 import { HttpError } from '../utils/errors';
 import { generateCode, isValidPhone } from '../utils/phone';
 import { signRefreshToken, signToken, verifyRefreshToken } from '../utils/jwt';
+import { hashPassword, comparePassword } from '../utils/password';
 
 import env from '../config/env';
 import logger from '../utils/logger';
-
-const DEFAULT_ADMIN_USERNAME = process.env.DEFAULT_ADMIN_USERNAME || 'admin';
-const DEFAULT_ADMIN_PASSWORD = process.env.DEFAULT_ADMIN_PASSWORD || 'admin';
-
-const adminUser = {
-  id: 1,
-  phone: DEFAULT_ADMIN_USERNAME,
-  name: 'Administrator',
-  role: 'ADMIN',
-};
+import prisma from '../config/prisma';
 
 export const sendCode = async (phone: string) => {
   if (!isValidPhone(phone)) {
@@ -39,48 +31,198 @@ export const registerUser = async (payload: {
   code: string;
   email?: string;
 }) => {
-  void payload;
-  throw new HttpError('Registration is not supported', 403);
+  // Check if user already exists
+  const existingUser = await prisma.user.findUnique({
+    where: { phone: payload.phone }
+  });
+
+  if (existingUser) {
+    throw new HttpError('User already exists', 400);
+  }
+
+  // Hash password
+  const passwordHash = await hashPassword(payload.password);
+
+  // Create user
+  const user = await prisma.user.create({
+    data: {
+      phone: payload.phone,
+      passwordHash,
+      name: payload.name,
+      email: payload.email,
+      role: 'USER'
+    },
+    select: {
+      id: true,
+      phone: true,
+      name: true,
+      email: true,
+      role: true
+    }
+  });
+
+  // Generate tokens
+  const token = signToken(user);
+  const refreshToken = signRefreshToken({ id: user.id, role: user.role });
+
+  return { user, token, refreshToken };
 };
 
 export const loginUser = async (payload: { identifier: string; password: string }) => {
-  const isAdminLogin =
-    payload.identifier === DEFAULT_ADMIN_USERNAME && payload.password === DEFAULT_ADMIN_PASSWORD;
+  // Find user by phone or email
+  const user = await prisma.user.findFirst({
+    where: {
+      OR: [
+        { phone: payload.identifier },
+        { email: payload.identifier }
+      ],
+      isActive: true
+    }
+  });
 
-  if (!isAdminLogin) {
+  if (!user) {
     throw new HttpError('Invalid credentials', 401);
   }
 
-  const token = signToken(adminUser);
-  const refreshToken = signRefreshToken({ id: adminUser.id, role: adminUser.role });
+  // Verify password
+  const isValidPassword = await comparePassword(payload.password, user.passwordHash);
+  if (!isValidPassword) {
+    throw new HttpError('Invalid credentials', 401);
+  }
 
-  return { user: adminUser, token, refreshToken };
+  // Prepare user object for response
+  const userResponse = {
+    id: user.id,
+    phone: user.phone,
+    name: user.name,
+    email: user.email,
+    role: user.role
+  };
+
+  const token = signToken(userResponse);
+  const refreshToken = signRefreshToken({ id: user.id, role: user.role });
+
+  return { user: userResponse, token, refreshToken };
 };
 
 export const refreshTokens = async (refreshToken: string) => {
   const payload = verifyRefreshToken(refreshToken) as { id?: number; role?: string };
-  if (payload?.id !== adminUser.id) {
+
+  if (!payload?.id) {
     throw new HttpError('Invalid refresh token', 401);
   }
-  const token = signToken(adminUser);
-  const newRefresh = signRefreshToken({ id: adminUser.id, role: adminUser.role });
+
+  // Verify user still exists and is active
+  const user = await prisma.user.findUnique({
+    where: { id: payload.id },
+    select: {
+      id: true,
+      phone: true,
+      name: true,
+      email: true,
+      role: true,
+      isActive: true
+    }
+  });
+
+  if (!user || !user.isActive) {
+    throw new HttpError('User not found or inactive', 401);
+  }
+
+  const userResponse = {
+    id: user.id,
+    phone: user.phone,
+    name: user.name,
+    email: user.email,
+    role: user.role
+  };
+
+  const token = signToken(userResponse);
+  const newRefresh = signRefreshToken({ id: user.id, role: user.role });
   return { token, refreshToken: newRefresh };
 };
 
 export const getProfile = async (userId: number) => {
-  if (userId !== adminUser.id) {
-    throw new HttpError('Unauthorized', 401);
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      id: true,
+      phone: true,
+      name: true,
+      email: true,
+      role: true,
+      isActive: true,
+      createdAt: true
+    }
+  });
+
+  if (!user) {
+    throw new HttpError('User not found', 404);
   }
-  return adminUser;
+
+  if (!user.isActive) {
+    throw new HttpError('User account is inactive', 403);
+  }
+
+  return user;
 };
 
 export const updateProfile = async (
   userId: number,
   payload: { name?: string; email?: string; phone?: string }
 ) => {
-  void payload;
-  if (userId !== adminUser.id) {
-    throw new HttpError('Unauthorized', 401);
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      id: true,
+      phone: true,
+      name: true,
+      email: true,
+      role: true,
+      isActive: true
+    }
+  });
+
+  if (!user || !user.isActive) {
+    throw new HttpError('User not found or inactive', 404);
   }
-  throw new HttpError('Profile update is not supported', 403);
+
+  // Check if email/phone is already taken by another user
+  if (payload.email || payload.phone) {
+    const existingUser = await prisma.user.findFirst({
+      where: {
+        AND: [
+          { id: { not: userId } },
+          {
+            OR: [
+              payload.email ? { email: payload.email } : {},
+              payload.phone ? { phone: payload.phone } : {}
+            ].filter(Boolean)
+          }
+        ]
+      }
+    });
+
+    if (existingUser) {
+      throw new HttpError('Email or phone already in use', 400);
+    }
+  }
+
+  const updatedUser = await prisma.user.update({
+    where: { id: userId },
+    data: {
+      ...(payload.name && { name: payload.name }),
+      ...(payload.email && { email: payload.email }),
+      ...(payload.phone && { phone: payload.phone })
+    },
+    select: {
+      id: true,
+      phone: true,
+      name: true,
+      email: true,
+      role: true
+    }
+  });
+
+  return updatedUser;
 };

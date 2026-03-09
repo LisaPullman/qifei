@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { LogOut, RefreshCw, Plus, Edit3, Trash2, X } from 'lucide-react';
 
 import { api } from '../services/api';
@@ -126,7 +126,7 @@ const Admin = () => {
   const [editingRow, setEditingRow] = useState<any | null>(null);
   const [formValues, setFormValues] = useState<Record<string, any>>({});
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
@@ -137,13 +137,13 @@ const Admin = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [active.endpoint]);
 
   useEffect(() => {
     loadData();
-  }, [active.key]);
+  }, [loadData]);
 
-  const openCreate = () => {
+  const openCreate = useCallback(() => {
     setEditingRow(null);
     const initial: Record<string, any> = {};
     active.fields.forEach((f) => {
@@ -152,9 +152,9 @@ const Admin = () => {
     });
     setFormValues(initial);
     setIsModalOpen(true);
-  };
+  }, [active.fields]);
 
-  const openEdit = (row: any) => {
+  const openEdit = useCallback((row: any) => {
     setEditingRow(row);
     const initial: Record<string, any> = {};
     active.fields.forEach((f) => {
@@ -176,9 +176,9 @@ const Admin = () => {
     });
     setFormValues(initial);
     setIsModalOpen(true);
-  };
+  }, [active.fields]);
 
-  const buildPayload = (values: Record<string, any>, includeEmpty = false) => {
+  const buildPayload = useCallback((values: Record<string, any>, includeEmpty = false) => {
     const payload: Record<string, any> = {};
     for (const field of active.fields) {
       let value = values[field.key];
@@ -206,9 +206,9 @@ const Admin = () => {
       payload[field.key] = value;
     }
     return payload;
-  };
+  }, [active.fields]);
 
-  const handleSubmit = async () => {
+  const handleSubmit = useCallback(async () => {
     setError(null);
     try {
       const payload = buildPayload(formValues, !editingRow);
@@ -227,9 +227,9 @@ const Admin = () => {
     } catch (err: any) {
       setError(err?.message || '提交失败');
     }
-  };
+  }, [active.endpoint, active.fields, formValues, editingRow, buildPayload, loadData]);
 
-  const handleDelete = async (row: any) => {
+  const handleDelete = useCallback(async (row: any) => {
     if (!confirm(`确认删除 ${active.label} ID=${row.id}？`)) return;
     setError(null);
     try {
@@ -238,7 +238,7 @@ const Admin = () => {
     } catch (err: any) {
       setError(err?.message || '删除失败');
     }
-  };
+  }, [active.endpoint, active.label, loadData]);
 
   return (
     <div className="min-h-screen bg-[#0a0a1a] text-white">

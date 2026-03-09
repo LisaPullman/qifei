@@ -1,4 +1,5 @@
 import { ShoppingCart } from 'lucide-react';
+import { memo, useCallback } from 'react';
 
 export type Product = {
   id: number;
@@ -10,13 +11,13 @@ export type Product = {
   images?: string[];
 };
 
-const ProductCard = ({ product, onAdd }: { product: Product; onAdd?: () => void }) => {
+const ProductCard = memo(({ product, onAdd }: { product: Product; onAdd?: () => void }) => {
   const image = product.images?.[0] || 'https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?w=800&q=80';
 
-  const handleAddToCart = (e: React.MouseEvent) => {
+  const handleAddToCart = useCallback((e: React.MouseEvent) => {
     e.preventDefault();
     onAdd?.();
-  };
+  }, [onAdd]);
 
   return (
     <div className="aircraft-card glass-effect rounded-2xl overflow-hidden interactive shadow-lg hover:shadow-2xl group">
@@ -62,6 +63,13 @@ const ProductCard = ({ product, onAdd }: { product: Product; onAdd?: () => void 
       </div>
     </div>
   );
-};
+}, (prevProps, nextProps) => {
+  // Only re-render if product id or onAdd changed
+  return prevProps.product.id === nextProps.product.id &&
+         prevProps.product.stock === nextProps.product.stock &&
+         prevProps.onAdd === nextProps.onAdd;
+});
+
+ProductCard.displayName = 'ProductCard';
 
 export default ProductCard;

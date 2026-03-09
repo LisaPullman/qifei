@@ -5,6 +5,8 @@ import { requireAuth } from '../../middlewares/auth';
 import { requireAdmin } from '../../middlewares/requireAdmin';
 import { asyncHandler } from '../../utils/asyncHandler';
 import { HttpError } from '../../utils/errors';
+import { createCrudRouter, toNumber, toDate, toBoolean, stripUndefined } from '../../utils/crudHandler';
+import { invalidateCache } from '../../middlewares/cache';
 
 const router = Router();
 
@@ -22,76 +24,50 @@ const toDate = (value: unknown) => {
 
 router.use(requireAuth, requireAdmin);
 
-// Students
-router.get(
-  '/students',
-  asyncHandler(async (_req, res) => {
-    const items = await prisma.student.findMany({ orderBy: { id: 'desc' } });
-    res.json(items);
-  })
-);
-
-router.post(
-  '/students',
-  asyncHandler(async (req, res) => {
-    const birthDate = toDate(req.body?.birthDate);
-    if (!req.body?.name || !birthDate) {
-      throw new HttpError('name and birthDate are required', 400);
+// Students CRUD router
+const studentsRouter = createCrudRouter(
+  {
+    model: 'student',
+    validateCreate: (data) => ({
+      name: String(data.name),
+      birthDate: toDate(data.birthDate) || new Date(),
+      school: data.school ?? null,
+      gradeLevel: toNumber(data.gradeLevel),
+      photoUrl: data.photoUrl ?? null,
+      homeAddress: data.homeAddress ?? null,
+      guardianName: data.guardianName ?? null,
+      guardianEmployer: data.guardianEmployer ?? null,
+      guardianJobTitle: data.guardianJobTitle ?? null,
+      guardianPhone: data.guardianPhone ?? null,
+      idNumber: data.idNumber ?? null,
+    }),
+    validateUpdate: (data) => stripUndefined({
+      name: data.name,
+      birthDate: toDate(data.birthDate),
+      school: data.school,
+      gradeLevel: toNumber(data.gradeLevel),
+      photoUrl: data.photoUrl,
+      homeAddress: data.homeAddress,
+      guardianName: data.guardianName,
+      guardianEmployer: data.guardianEmployer,
+      guardianJobTitle: data.guardianJobTitle,
+      guardianPhone: data.guardianPhone,
+      idNumber: data.idNumber,
+    }),
+    afterCreate: async () => {
+      await invalidateCache('students:*');
+    },
+    afterUpdate: async () => {
+      await invalidateCache('students:*');
+    },
+    afterDelete: async () => {
+      await invalidateCache('students:*');
     }
-    const item = await prisma.student.create({
-      data: {
-        name: String(req.body.name),
-        birthDate,
-        school: req.body.school ?? null,
-        gradeLevel: toNumber(req.body.gradeLevel),
-        photoUrl: req.body.photoUrl ?? null,
-        homeAddress: req.body.homeAddress ?? null,
-        guardianName: req.body.guardianName ?? null,
-        guardianEmployer: req.body.guardianEmployer ?? null,
-        guardianJobTitle: req.body.guardianJobTitle ?? null,
-        guardianPhone: req.body.guardianPhone ?? null,
-        idNumber: req.body.idNumber ?? null,
-      },
-    });
-    res.json(item);
-  })
+  },
+  { paginate: false }
 );
 
-router.put(
-  '/students/:id',
-  asyncHandler(async (req, res) => {
-    const id = toNumber(req.params.id);
-    if (!id) throw new HttpError('Invalid id', 400);
-    const birthDate = toDate(req.body?.birthDate);
-    const item = await prisma.student.update({
-      where: { id },
-      data: {
-        name: req.body.name ?? undefined,
-        birthDate: birthDate ?? undefined,
-        school: req.body.school ?? undefined,
-        gradeLevel: toNumber(req.body.gradeLevel) ?? undefined,
-        photoUrl: req.body.photoUrl ?? undefined,
-        homeAddress: req.body.homeAddress ?? undefined,
-        guardianName: req.body.guardianName ?? undefined,
-        guardianEmployer: req.body.guardianEmployer ?? undefined,
-        guardianJobTitle: req.body.guardianJobTitle ?? undefined,
-        guardianPhone: req.body.guardianPhone ?? undefined,
-        idNumber: req.body.idNumber ?? undefined,
-      },
-    });
-    res.json(item);
-  })
-);
-
-router.delete(
-  '/students/:id',
-  asyncHandler(async (req, res) => {
-    const id = toNumber(req.params.id);
-    if (!id) throw new HttpError('Invalid id', 400);
-    await prisma.student.delete({ where: { id } });
-    res.json({ success: true });
-  })
-);
+router.use('/students', studentsRouter);
 
 // Exam Questions
 router.get(
