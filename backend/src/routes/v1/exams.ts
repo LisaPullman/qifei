@@ -220,11 +220,6 @@ router.post(
       where: { id: attemptId },
     });
     if (!attempt) {
-
-    const attempt = await prisma.examAttempt.findUnique({
-      where: { id: attemptId },
-    });
-    if (!attempt) {
       throw new HttpError('Attempt not found', 404);
     }
     if (attempt.submittedAt) {

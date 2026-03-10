@@ -1,6 +1,6 @@
 # 更新部署记录 (Qifei + AirE)
 
-最后更新: 2026-03-01  
+最后更新: 2026-03-10  
 服务器: 43.143.108.114 (Ubuntu 24.04)  
 SSH 密钥: `ssh/foxai.pem`
 
@@ -214,6 +214,79 @@ ssh -i $PEM $HOST "curl -sf -o/dev/null -w 'Qifei:%{http_code} ' http://localhos
 ```
 
 预期结果：`Qifei:200 AirE:200`
+
+---
+
+## 当前容器清单（2026-03-10）
+
+| 容器名 | 镜像 | 公开端口 | 归属 |
+|--------|------|----------|------|
+| aerospace-nginx | nginx:alpine | `0.0.0.0:80, 443, 3000` | qifei |
+| aerospace-frontend | qifei_frontend | `127.0.0.1:8080` | qifei |
+| aerospace-backend | qifei_backend | `127.0.0.1:4000` | qifei |
+| aerospace-db | postgres:16 | `127.0.0.1:5432` | qifei |
+| aerospace-redis | redis:7 | `127.0.0.1:6379` | qifei |
+| aire-frontend | aire_frontend | `127.0.0.1:8082` | airE |
+| aire-backend | aire_backend | `127.0.0.1:3001` | airE |
+| aire-postgres | postgres:16 | `127.0.0.1:5433` | airE |
+
+## 配置文件变更记录（2026-03-10）
+
+1. **`backend/src/routes/v1/exams.ts`**
+   - 修复重复的 `const attempt` 声明（粘贴残留导致 TS1128 错误）
+
+2. **`backend/src/routes/v1/students.ts`**
+   - 修复 `res.json(student;` 缺少闭括号（TS1005 错误）
+
+3. **`backend/src/validators/examValidators.ts`**
+   - `submitExamSchema.answers`: `z.record().min().max()` → `z.record().refine()`（Zod record 类型无 min/max 方法）
+
+4. **`qifei/nginx/nginx.conf`**
+   - 确认使用双 server block（port 80 = Qifei，port 3000 = AirE）
+
+5. **后端启动需加 `DEFAULT_ADMIN_PASSWORD` 环境变量**（首次初始化管理员账号时必须提供）
+
+> **default admin**: phone=13800000000, password=Admin@QiFei2026!（请上线后尽快修改）
+
+### 2026-03-10 部署操作记录
+
+```bash
+# 1. 同步代码（rsync 或 scp 方式上传修改的文件）
+
+# 2. Prisma db push（新库首次需执行）
+sudo docker run --rm --network qifei_aerospace-network \
+  -e DATABASE_URL='postgresql://postgres:QiFei@2026SecurePassword@aerospace-db:5432/aerospace?schema=public&connection_limit=10&pool_timeout=20' \
+  qifei_backend:latest npx prisma db push
+
+# 3. 构建后端镜像
+cd /home/ubuntu/qifei && sudo docker build -t qifei_backend:latest ./backend
+
+# 4. 构建前端镜像
+cd /home/ubuntu/qifei && sudo docker build --build-arg VITE_API_BASE_URL=/api/v1 -t qifei_frontend:latest ./frontend
+
+# 5. 启动后端（需要 DEFAULT_ADMIN_PASSWORD）
+sudo docker run -d --name aerospace-backend --network qifei_aerospace-network \
+  -p 127.0.0.1:4000:4000 \
+  -e PORT=4000 \
+  -e DATABASE_URL='postgresql://postgres:QiFei@2026SecurePassword@aerospace-db:5432/aerospace?schema=public&connection_limit=10&pool_timeout=20' \
+  -e JWT_SECRET='qifei-aerospace-jwt-secret-key-2026-production-change-this' \
+  -e JWT_REFRESH_SECRET='qifei-aerospace-refresh-secret-key-2026-production-change-this' \
+  -e TOKEN_EXPIRES_IN=1h -e REFRESH_TOKEN_EXPIRES_IN=7d \
+  -e REDIS_URL='redis://:Redis@2026Secure@aerospace-redis:6379' \
+  -e NODE_ENV=production -e CORS_ORIGIN='http://43.143.108.114' \
+  -e DEFAULT_ADMIN_PASSWORD='Admin@QiFei2026!' \
+  -e DEFAULT_ADMIN_PHONE='13800000000' \
+  --restart unless-stopped qifei_backend:latest
+
+# 6. 启动前端
+sudo docker run -d --name aerospace-frontend --network qifei_aerospace-network \
+  -p 127.0.0.1:8080:80 --restart unless-stopped qifei_frontend:latest
+
+# 7. 更新 nginx（双 server block）并重启
+scp -i $PEM qifei/nginx/nginx.conf $HOST:/home/ubuntu/qifei/nginx/nginx.conf
+# 注意：nginx reload 无法绑定新端口，修改 listen 后需 restart
+sudo docker restart aerospace-nginx
+```
 
 ---
 

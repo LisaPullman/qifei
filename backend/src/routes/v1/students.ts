@@ -75,7 +75,7 @@ router.post(
     // Invalidate cache
     await invalidateCache('students:*');
 
-    res.json(student;
+    res.json(student);
   })
 );
 
