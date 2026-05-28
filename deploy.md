@@ -1,6 +1,6 @@
 # 部署记录 (Qifei + AirE)
 
-最后更新: 2026-05-19
+最后更新: 2026-05-28
 服务器: 1.117.58.243 (Ubuntu Server 24.04 LTS)
 SSH 密钥: `SSH3/qifeinew2.pem`
 
@@ -267,6 +267,113 @@ sudo ln -sf /etc/nginx/sites-available/qifei /etc/nginx/sites-enabled/qifei
 sudo rm -f /etc/nginx/sites-enabled/default
 sudo nginx -t && sudo systemctl restart nginx
 ```
+
+---
+
+## 增量更新部署步骤（不丢失数据）
+
+> 适用于代码更新、前端改动等场景，无需清空数据库。
+
+### 0) 准备
+
+```bash
+PEM=/Users/foxai/Desktop/QF/SSH3/qifeinew2.pem
+HOST=ubuntu@1.117.58.243
+```
+
+### 1) 上传代码
+
+```bash
+rsync -avz --exclude='.git' --exclude='node_modules' --exclude='.DS_Store' --exclude='.claude' \
+  -e "ssh -i $PEM" /Users/foxai/Desktop/QF/qifei/ $HOST:~/qifei/
+```
+
+### 2) 恢复服务器 .env（rsync 会覆盖为本地开发配置！）
+
+```bash
+ssh -i $PEM $HOST "cat > /home/ubuntu/qifei/.env << 'ENVEOF'
+POSTGRES_PASSWORD=Qifei2026Secure
+POSTGRES_PORT=5432
+REDIS_PASSWORD=Redis@2026Secure
+REDIS_PORT=6379
+BACKEND_PORT=4000
+NODE_ENV=production
+JWT_SECRET=qifei_jwt_secret_2026_production_key
+JWT_REFRESH_SECRET=qifei_refresh_secret_2026_production_key
+TOKEN_EXPIRES_IN=15m
+REFRESH_TOKEN_EXPIRES_IN=7d
+CORS_ORIGIN=http://1.117.58.243,http://1.117.58.243:8080
+DEFAULT_ADMIN_PHONE=admin
+DEFAULT_ADMIN_PASSWORD=Admin@2026
+FRONTEND_PORT=8080
+VITE_API_BASE_URL=http://1.117.58.243/api/v1
+NGINX_PORT=80
+NGINX_SSL_PORT=443
+ENVEOF"
+```
+
+> **重要**: rsync 会把本地 `.env`（开发配置）同步到服务器，必须在此步骤恢复生产配置。
+> 建议后续 rsync 加上 `--exclude='.env'` 避免覆盖。
+
+### 3) 确认 PostgreSQL 版本一致
+
+检查 docker-compose.yml 中 postgres 镜像版本是否与现有数据卷兼容（当前为 `postgres:16-alpine`）：
+
+```bash
+ssh -i $PEM $HOST "grep 'image: postgres' /home/ubuntu/qifei/docker-compose.yml"
+```
+
+若版本不一致（如本地改为 17 而服务器数据卷是 16），需改回：
+```bash
+ssh -i $PEM $HOST "sed -i 's/postgres:17-alpine/postgres:16-alpine/g' /home/ubuntu/qifei/docker-compose.yml"
+```
+
+### 4) 重建并重启容器
+
+```bash
+ssh -i $PEM $HOST "cd /home/ubuntu/qifei && sudo docker compose up -d --build --force-recreate"
+```
+
+若只改了前端：
+```bash
+ssh -i $PEM $HOST "cd /home/ubuntu/qifei && sudo docker compose up -d --build --force-recreate frontend"
+```
+
+### 5) 验证
+
+```bash
+ssh -i $PEM $HOST "sudo docker ps --format 'table {{.Names}}\t{{.Status}}'"
+curl -sf http://1.117.58.243/health
+curl -sf http://1.117.58.243:3000/health
+```
+
+---
+
+## 更新记录
+
+### 2026-05-28: 前端全面更新
+
+**变更内容：**
+- 起飞宝页面 (Qifeibao.tsx) 大幅重构，增加风采展示功能
+- 新增 `frontend/src/assets/qifei-fengcai/` 图片资源（14张风采照片）
+- 更新 Header、Footer 组件文案
+- 更新 aircraftData 数据
+- 更新全局样式 (global.css)
+- 更新 SQL 脚本 (add_exam_content_tables.sql)
+- 删除冗余文档 (CONTRIBUTING.md, README_EN.md)
+- 更新 README.md
+
+**部署操作：**
+1. rsync 上传代码到服务器
+2. 恢复生产 .env 配置（被 rsync 覆盖）
+3. 修复 docker-compose.yml 中 postgres 版本不兼容问题（17→16）
+4. 重建并重启 frontend、backend 容器
+5. 验证所有 7 个容器健康
+
+**注意事项：**
+- rsync 会覆盖服务器 `.env` 文件，部署后必须恢复生产配置
+- PostgreSQL 镜像版本必须与现有数据卷一致（当前为 16-alpine）
+- 本次更新不影响数据库数据
 
 ---
 

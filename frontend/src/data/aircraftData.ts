@@ -456,8 +456,6 @@ export const sampleProducts = [
   }
 ];
 
-const qifeibaoUrl = import.meta.env.VITE_QIFEIBAO_URL || 'http://43.143.108.114/qifeibao';
-
 // 导航菜单
 export interface NavItem {
   name: string;
@@ -471,7 +469,7 @@ export const navMenu: NavItem[] = [
   { name: "科普中心", path: "/science" },
   { name: "赛事中心", path: "/competitions" },
   { name: "周边商城", path: "/shop" },
-  { name: "起飞宝", path: "/qifeibao" },
+  { name: "起飞风采", path: "/qifeibao" },
   { name: "军航互动", path: "/games" },
   { name: "后台管理", path: "/admin-login" }
 ];

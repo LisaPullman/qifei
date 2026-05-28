@@ -1,13 +1,27 @@
 -- 添加考试内容管理系统表结构
 -- 执行时间: 2026年2月3日
 
--- 创建枚举类型
-CREATE TYPE "QuestionDifficulty" AS ENUM ('EASY', 'MEDIUM', 'HARD');
-CREATE TYPE "ExamAttemptStatus" AS ENUM ('IN_PROGRESS', 'COMPLETED', 'ABANDONED', 'TIMED_OUT');
-CREATE TYPE "ExamSessionStatus" AS ENUM ('SCHEDULED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED', 'NO_SHOW');
+-- 创建枚举类型（兼容已存在基础表结构的数据库）
+DO $$
+BEGIN
+    CREATE TYPE "QuestionDifficulty" AS ENUM ('EASY', 'MEDIUM', 'HARD');
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+
+DO $$
+BEGIN
+    CREATE TYPE "ExamAttemptStatus" AS ENUM ('IN_PROGRESS', 'COMPLETED', 'ABANDONED', 'TIMED_OUT');
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+
+DO $$
+BEGIN
+    CREATE TYPE "ExamSessionStatus" AS ENUM ('SCHEDULED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED', 'NO_SHOW');
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
 
 -- 创建考试分类表
-CREATE TABLE "exam_categories" (
+CREATE TABLE IF NOT EXISTS "exam_categories" (
     "id" SERIAL PRIMARY KEY,
     "name" TEXT NOT NULL UNIQUE,
     "description" TEXT,
@@ -17,7 +31,7 @@ CREATE TABLE "exam_categories" (
 );
 
 -- 创建题目分类表
-CREATE TABLE "question_categories" (
+CREATE TABLE IF NOT EXISTS "question_categories" (
     "id" SERIAL PRIMARY KEY,
     "name" TEXT NOT NULL UNIQUE,
     "description" TEXT,
@@ -116,6 +130,29 @@ CREATE TABLE IF NOT EXISTS "exam_sessions" (
     UNIQUE ("exam_id", "student_id", "scheduled_at")
 );
 
+-- 兼容已存在的考试核心表：CREATE TABLE IF NOT EXISTS 不会补齐缺失列，因此这里显式补列和外键
+ALTER TABLE "exam_questions"
+    ADD COLUMN IF NOT EXISTS "category_id" INTEGER;
+
+DO $$
+BEGIN
+    ALTER TABLE "exam_questions"
+        ADD CONSTRAINT "exam_questions_category_id_fkey"
+        FOREIGN KEY ("category_id") REFERENCES "question_categories"("id") ON DELETE SET NULL;
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+
+ALTER TABLE "exams"
+    ADD COLUMN IF NOT EXISTS "category_id" INTEGER;
+
+DO $$
+BEGIN
+    ALTER TABLE "exams"
+        ADD CONSTRAINT "exams_category_id_fkey"
+        FOREIGN KEY ("category_id") REFERENCES "exam_categories"("id") ON DELETE RESTRICT;
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+
 -- 创建索引
 CREATE INDEX IF NOT EXISTS "exam_categories_is_active_idx" ON "exam_categories"("is_active");
 CREATE INDEX IF NOT EXISTS "question_categories_parent_id_idx" ON "question_categories"("parent_id");
@@ -140,18 +177,23 @@ END;
 $$ language 'plpgsql';
 
 -- 为所有表添加更新时间触发器
+DROP TRIGGER IF EXISTS update_exam_categories_updated_at ON "exam_categories";
 CREATE TRIGGER update_exam_categories_updated_at BEFORE UPDATE ON "exam_categories"
     FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
 
+DROP TRIGGER IF EXISTS update_question_categories_updated_at ON "question_categories";
 CREATE TRIGGER update_question_categories_updated_at BEFORE UPDATE ON "question_categories"
     FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
 
+DROP TRIGGER IF EXISTS update_exam_questions_updated_at ON "exam_questions";
 CREATE TRIGGER update_exam_questions_updated_at BEFORE UPDATE ON "exam_questions"
     FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
 
+DROP TRIGGER IF EXISTS update_exams_updated_at ON "exams";
 CREATE TRIGGER update_exams_updated_at BEFORE UPDATE ON "exams"
     FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
 
+DROP TRIGGER IF EXISTS update_exam_sessions_updated_at ON "exam_sessions";
 CREATE TRIGGER update_exam_sessions_updated_at BEFORE UPDATE ON "exam_sessions"
     FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
 

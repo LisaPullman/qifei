@@ -74,7 +74,17 @@
       "mcp__playwright__browser_take_screenshot",
       "Bash(wc:*)",
       "Bash(cloc:*)",
-      "Bash(git add:*)"
+      "Bash(git add:*)",
+      "Bash(docker --version)",
+      "Bash(docker info *)",
+      "Bash(docker-compose build *)",
+      "Bash(docker compose build *)",
+      "Bash(npm -v)",
+      "Bash(npm config *)",
+      "Read(//Users/foxai/**)",
+      "Bash(docker compose up *)",
+      "Bash(rsync *)",
+      "Bash(ssh *)"
     ]
   }
 }

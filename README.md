@@ -6,7 +6,7 @@
 ![Node](https://img.shields.io/badge/node-%3E=18.0.0-brightgreen.svg)
 ![React](https://img.shields.io/badge/react-19.2.0-blue.svg)
 ![TypeScript](https://img.shields.io/badge/typescript-5.9.3-blue.svg)
-![PostgreSQL](https://img.shields.io/badge/postgresql-16-blue.svg)
+![PostgreSQL](https://img.shields.io/badge/postgresql-17-blue.svg)
 ![License](https://img.shields.io/badge/license-MIT-green.svg)
 
 **专业的飞行学员理论考核与培训管理系统**
@@ -23,6 +23,7 @@
 - [功能特性](#-功能特性)
 - [技术架构](#-技术架构)
 - [数据库设计](#-数据库设计)
+- [PostgreSQL 17 兼容与升级](#-postgresql-17-兼容与升级)
 - [API 文档](#-api-文档)
 - [PWA 支持](#-pwa-支持)
 - [性能优化](#-性能优化)
@@ -153,7 +154,7 @@
 | **TypeScript** | 5.9.3 | 类型安全 |
 | **Express** | 5.2.1 | Web 框架 |
 | **Prisma** | 5.22.0 | ORM |
-| **PostgreSQL** | 16 | 主数据库 |
+| **PostgreSQL** | 17 | 主数据库 |
 | **Redis** | 7 | 缓存/会话 |
 | **JWT** | 9.0.3 | 认证 |
 | **Bcrypt** | 6.0.0 | 密码哈希 |
@@ -293,6 +294,54 @@ ExamResult {
 @@index([questionId])
 @@index([isCorrect])
 @@index([attemptId, isCorrect])
+```
+
+---
+
+## 🧩 PostgreSQL 17 兼容与升级
+
+当前 Docker 数据库镜像为 `postgres:17-alpine`。项目使用 Prisma 5.22.0 和标准 PostgreSQL 语法，已验证 `SQL/database_schema.sql`、`SQL/database_backup.sql` 可在 PostgreSQL 17 中通过 `psql -v ON_ERROR_STOP=1` 完整导入；`SQL/add_exam_content_tables.sql` 已调整为可叠加到现有 schema 并可重复执行的扩展脚本。
+
+### 数据库文件兼容性
+
+| 文件 | 用途 | PostgreSQL 17 兼容性 |
+|------|------|----------------------|
+| `backend/prisma/schema.prisma` | Prisma 主模型定义 | 兼容 |
+| `SQL/database_schema.sql` | 精简考试核心表结构 | 兼容，来源为 PostgreSQL 15.15 dump，可由 PostgreSQL 17 `psql` 导入 |
+| `SQL/database_backup.sql` | 完整结构与数据备份 | 兼容，来源为 PostgreSQL 15.15 dump，可由 PostgreSQL 17 `psql` 导入 |
+| `SQL/add_exam_content_tables.sql` | 考试内容管理扩展表 | 兼容，支持在已有基础表结构上重复执行 |
+
+### 从 PostgreSQL 16 升级到 17
+
+PostgreSQL 主版本升级不能直接复用旧版本数据目录。若本地或服务器已有 `postgres:16-alpine` 写入的 Docker volume，请先导出数据，再用 PostgreSQL 17 新 volume 恢复。
+
+```bash
+# 1. 在升级前导出现有 PostgreSQL 16 数据
+mkdir -p backups
+docker-compose exec -T db pg_dump -U postgres -d aerospace -Fc > backups/aerospace_pg16.dump
+
+# 2. 停止服务
+docker-compose down
+
+# 3. 备份或移走旧 volume；确认 dump 可用前不要删除旧数据
+docker volume ls | grep postgres_data
+
+# 4. 使用当前 docker-compose.yml 启动 PostgreSQL 17
+docker-compose up -d db redis
+
+# 5. 恢复数据到 PostgreSQL 17
+docker-compose exec -T db pg_restore --clean --if-exists -U postgres -d aerospace < backups/aerospace_pg16.dump
+
+# 6. 应用 Prisma 迁移并重新生成客户端
+docker-compose up -d backend frontend
+docker-compose exec backend npx prisma migrate deploy
+docker-compose exec backend npx prisma generate
+```
+
+如果是全新环境，可以直接使用 `docker-compose up -d`，再执行 Prisma 迁移；如果需要恢复仓库内 SQL 备份，可使用：
+
+```bash
+docker-compose exec -T db psql -U postgres -d aerospace -v ON_ERROR_STOP=1 < SQL/database_backup.sql
 ```
 
 ---

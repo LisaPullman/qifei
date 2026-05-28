@@ -34,7 +34,7 @@ const Footer = () => {
   ], [t]);
 
   const resources = useMemo(() => [
-    { name: t('起飞宝', 'QifeiBao'), path: import.meta.env.VITE_QIFEIBAO_URL || 'http://43.143.108.114/qifeibao', external: true },
+    { name: t('起飞风采', 'Profiles'), path: '/qifeibao' },
     { name: t('学员风采', 'Students'), path: '/students' },
     { name: t('合作伙伴', 'Partners'), path: '/partners' },
     { name: t('加入我们', 'Careers'), path: '/careers' },
