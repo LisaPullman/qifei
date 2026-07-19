@@ -221,7 +221,7 @@ const ExamDetail = () => {
                   <img src={logo} alt="Qifei Logo" className="w-full h-full object-cover" />
                 </div>
                 <span className="text-2xl sm:text-3xl font-bold gradient-text drop-shadow-lg">
-                  起飞航空
+                  江苏起飞航空模拟飞行训练中心
                 </span>
               </div>
               <h1 className="text-2xl sm:text-3xl font-bold gradient-text mb-4">{examMeta.title}</h1>

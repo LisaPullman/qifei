@@ -170,7 +170,7 @@ export const aircraftData = [
 
 // 起飞航空航天公司简介
 export const companyInfo = {
-  name: "江苏起飞航空",
+  name: "江苏起飞航空模拟飞行训练中心",
   englishName: "Jiangsu Qifei Aviation",
   tagline: "让每一个孩子飞得更高，看得更远",
   foundedYear: "2015",

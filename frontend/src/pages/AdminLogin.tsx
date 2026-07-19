@@ -77,7 +77,7 @@ const AdminLogin = () => {
               <div className="absolute inset-0 bg-gradient-to-br from-cyan-400/20 to-purple-400/20 pointer-events-none" />
             </div>
           </div>
-          <h1 className="text-2xl font-bold gradient-text mb-2">起飞航空航天</h1>
+          <h1 className="text-2xl font-bold gradient-text mb-2">江苏起飞航空模拟飞行训练中心</h1>
           <p className="text-gray-400 text-sm">后台管理系统</p>
         </div>
 

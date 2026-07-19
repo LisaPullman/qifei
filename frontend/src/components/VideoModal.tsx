@@ -100,7 +100,7 @@ const VideoModal = ({ isOpen, onClose, videoSrc, title, subtitle }: VideoModalPr
               {/* Video Info */}
               <div className="mt-4 text-center">
                 <h3 className="text-xl font-semibold text-white mb-2">
-                  {title || '起飞航空航天宣传片'}
+                  {title || '江苏起飞航空模拟飞行训练中心宣传片'}
                 </h3>
                 <p className="text-gray-400 text-sm">
                   {subtitle || 'Qifei Aerospace Promotion Video'}

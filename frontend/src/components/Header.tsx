@@ -105,7 +105,7 @@ const Header = () => {
           </div>
           <div className="hidden md:block">
             <h1 className="text-xl md:text-2xl lg:text-3xl font-bold gradient-text drop-shadow-lg">
-              {t("起飞航空航天", "Qifei Aerospace")}
+              {t("江苏起飞航空模拟飞行训练中心", "Qifei Aerospace")}
             </h1>
             <p className="text-xs md:text-sm text-gray-300 font-medium drop-shadow">
               {t("Qifei Aerospace", "Jiangsu Qifei Aviation")}

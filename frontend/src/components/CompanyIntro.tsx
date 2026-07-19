@@ -25,7 +25,7 @@ const CompanyIntro = () => {
           className="text-center max-w-4xl mx-auto mb-20"
         >
           <h2 className="text-4xl md:text-5xl font-bold mb-6 font-display">
-            <span className="gradient-text">起飞航空简介</span>
+            <span className="gradient-text">江苏起飞航空模拟飞行训练中心简介</span>
           </h2>
           <div className="w-24 h-1 bg-gradient-to-r from-[#ff7a45] to-[#50d1ff] mx-auto rounded-full mb-8" />
         </motion.div>

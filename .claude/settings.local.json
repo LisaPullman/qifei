@@ -84,7 +84,32 @@
       "Read(//Users/foxai/**)",
       "Bash(docker compose up *)",
       "Bash(rsync *)",
-      "Bash(ssh *)"
+      "Bash(ssh *)",
+      "Bash(chmod 600 /Users/foxai/Desktop/qifei/ssh/foxai.pem)",
+      "Bash(brew list *)",
+      "Bash(sshpass *)",
+      "Bash(ssh-keygen -l -f /Users/foxai/Desktop/qifei/ssh/foxai.pem)",
+      "Bash(echo \"ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQCpGDp2v21YF5E/E1HSPxvmQiBv9galf/jU9i2xs5u/aRM9ztc10Jq+bjxbE461ylB0ZdUg1JVmk6AVPbDWXMioi/gd1yb6lh7L+IvfB0DVLzXPUd9t6LwkSpltH/+7Ndy36mta1Urk2wtib0VXkbJQofziHpEN+O7IihkFBOhxv/0NdeH6aRRduYppTJtTo+FIe+ZTTv1hLh+y+GbcdFb7q/W9QzPakfGPCaopj/DXXoM3htRS/345aMK8AVXPtadaKxqPBN8yfUsA9RGCJ3DNrOHqGPhEe0Kwjmro3brA3wnwKfpJz3mSnm3bdtTHuGZovl5HM9LZlTE99WJitU7z skey-5fe835ll\")",
+      "Bash(ssh-keygen -l -f /tmp/new_pub.key)",
+      "Bash(export P='nf27\\)hE{X?Pr')",
+      "Bash(sudo docker ps --format 'table {{.Names}}\\\\t{{.Image}}\\\\t{{.Status}}\\\\t{{.Ports}}')",
+      "Bash(sudo docker inspect --format '{{.State.Health.Status}}' aerospace-db)",
+      "Bash(sudo docker network ls)",
+      "Bash(nc -zv -w 5 1.117.58.243 80)",
+      "Bash(nc -zv -w 5 1.117.58.243 3000)",
+      "Bash(nc -zv -w 5 1.117.58.243 22)",
+      "Bash(git rm *)",
+      "Bash(git commit -m ' *)",
+      "Bash(git push *)",
+      "Bash(git remote *)",
+      "Bash(GIT_SSH_COMMAND=\"ssh -o StrictHostKeyChecking=no\" git push origin main)",
+      "Bash(git format-patch *)",
+      "Bash(nc -zv -w 5 github.com 443)",
+      "Bash(git fetch *)",
+      "Bash(git mv *)",
+      "Bash(grep -rn '起飞航空航天\\\\|起飞航空简介\\\\|name: \"江苏起飞航空\"\\\\|关于起飞航空航天\\\\|加入起飞航空航天\\\\|>起飞航空<\\\\|起飞航空$' src index.html)",
+      "Bash(git symbolic-ref *)",
+      "Bash(git checkout *)"
     ]
   }
 }

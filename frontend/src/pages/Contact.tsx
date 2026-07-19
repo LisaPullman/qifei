@@ -244,7 +244,7 @@ const Contact = () => {
             <div className="aspect-video bg-gradient-to-br from-gray-800 to-gray-900 flex items-center justify-center relative">
               <div className="text-center z-10">
                 <MapPin className="w-16 h-16 text-cyan-400 mx-auto mb-4" />
-                <h3 className="text-2xl font-bold text-white mb-2">起飞航空航天</h3>
+                <h3 className="text-2xl font-bold text-white mb-2">江苏起飞航空模拟飞行训练中心</h3>
                 <p className="text-gray-400">北京市海淀区中关村航空航天科技园</p>
                 <button className="mt-4 px-6 py-2 glass-effect rounded-full hover:bg-white/10 transition-all">
                   查看路线

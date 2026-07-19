@@ -169,7 +169,7 @@ const Careers = () => {
             </div>
           </div>
           <h1 className="text-4xl md:text-5xl font-bold mb-4">
-            <span className="gradient-text">加入起飞航空航天</span>
+            <span className="gradient-text">加入江苏起飞航空模拟飞行训练中心</span>
           </h1>
           <p className="text-gray-400 text-lg max-w-2xl mx-auto">
             我们正在寻找充满激情、热爱教育的伙伴，一起为青少年的航空航天梦想助力

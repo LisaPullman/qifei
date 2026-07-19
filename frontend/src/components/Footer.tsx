@@ -60,7 +60,7 @@ const Footer = () => {
                 <div className="absolute inset-0 bg-gradient-to-br from-cyan-400/20 to-purple-400/20 pointer-events-none" />
               </div>
               <div>
-                <h3 className="text-xl font-bold gradient-text">起飞航空航天</h3>
+                <h3 className="text-xl font-bold gradient-text">江苏起飞航空模拟飞行训练中心</h3>
                 <p className="text-xs text-gray-400">Qifei Aerospace</p>
               </div>
             </Link>

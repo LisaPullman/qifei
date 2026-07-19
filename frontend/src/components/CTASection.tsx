@@ -10,7 +10,7 @@ const CTASection = () => {
           <div className="max-w-3xl mx-auto">
             <div className="flex justify-center mb-8">
               <div className="relative w-32 h-32 rounded-2xl overflow-hidden ring-4 ring-cyan-400/50 shadow-[0_0_40px_rgba(6,182,212,0.6)] animate-pulse-glow">
-                <img src={logo} alt="起飞航空航天" className="w-full h-full object-cover" />
+                <img src={logo} alt="江苏起飞航空模拟飞行训练中心" className="w-full h-full object-cover" />
                 <div className="absolute inset-0 bg-gradient-to-br from-cyan-400/30 to-purple-400/30 pointer-events-none" />
               </div>
             </div>
