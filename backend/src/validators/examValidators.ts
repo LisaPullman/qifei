@@ -16,9 +16,14 @@ export const submitAnswerSchema = z.object({
 
 export const submitExamSchema = z.object({
   attemptId: z.number().int().positive('无效的考试记录ID'),
-  answers: z.record(z.string(), z.enum(['A', 'B', 'C']))
-    .refine(obj => Object.keys(obj).length >= 1, { message: '至少需要提交一道题的答案' })
-    .refine(obj => Object.keys(obj).length <= 100, { message: '最多只能提交100道题的答案' })
+  answers: z.array(
+    z.object({
+      questionId: z.number().int().positive('无效的题目ID'),
+      option: z.enum(['A', 'B', 'C'], { errorMap: () => ({ message: '选项只能是A、B或C' }) })
+    })
+  )
+    .min(1, '至少需要提交一道题的答案')
+    .max(100, '最多只能提交100道题的答案')
 });
 
 export const createExamQuestionSchema = z.object({

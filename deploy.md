@@ -396,32 +396,38 @@ curl -sf http://1.117.58.243:3000/health
 1. 用户在前端点击"开始考试"，提示"获取题目失败，请稍后再试"
 2. SSH 文档中的密钥 `SSH3/qifeinew2.pem` 不存在，本地 `foxai.pem` 指纹不匹配服务器
 3. 实际可用登录方式为密码认证
+4. （修复1后又发现）点击"提交答案"提示"提交失败，请稍后再试"
 
 **根本原因：**
 - 前端 Docker 镜像在最初构建时使用了 docker-compose.yml 中的默认值 `VITE_API_BASE_URL=http://localhost:4000/api/v1`
 - 浏览器加载前端 JS 后，axios 的 baseURL 被硬编码为 `http://localhost:4000/api/v1`
 - 用户从远程访问时，浏览器访问 `localhost:4000` 指向**用户本机**，导致连接失败
+- 后端 `backend/src/validators/examValidators.ts` 中 `submitExamSchema` 的 `answers` 字段定义为 `z.record()`（对象），但前端发送的是数组，后端 `exams.ts` 也按数组处理。Zod 校验一直失败，返回 400 错误
 
 **修复操作：**
 1. 确认服务器 `/home/ubuntu/qifei/.env` 中 `VITE_API_BASE_URL=http://1.117.58.243/api/v1` 已正确
 2. `docker compose build --no-cache frontend` 强制重新构建前端镜像（JS hash 从 `ExamDetail-Dzo5CEky.js` 变为 `ExamDetail-CTKCn5Ol.js`）
 3. `docker compose up -d --force-recreate frontend` 重启前端容器
-4. 端到端验证：`POST /api/v1/exams/asfc/start` 返回 200，10 道题完整返回
-5. 创建本地 `/.env` 文件（按生产配置），与服务器 `.env` 一致
-6. 更新本文档 SSH 认证信息为密码方式
+4. 修改 `backend/src/validators/examValidators.ts`：`answers` 改为 `z.array(z.object({ questionId, option }))`，与前后端实际数据格式一致
+5. `docker cp` 把修改后的 validators 复制到容器内 `/app/src/validators/`，然后 `docker restart aerospace-backend`
+6. 端到端验证：`POST /api/v1/exams/asfc/start` → 提交答案 → 数据库 `exam_results` 正确写入 10 条记录
+7. 创建本地 `/.env` 文件（按生产配置），与服务器 `.env` 一致
+8. 更新本文档 SSH 认证信息为密码方式
 
 **代码一致性检查：**
 - 服务器 `/home/ubuntu/qifei/frontend/src/services/api.ts` 与本地完全一致
 - 服务器 `/home/ubuntu/qifei/backend/src/routes/v1/exams.ts` 与本地完全一致
+- 服务器 `/home/ubuntu/qifei/backend/src/validators/examValidators.ts` 已同步本地修改
 - 服务器 `/.env` 中所有配置项已在本地 `/.env` 同步
 - 清理服务器上的冗余文件 `CONTRIBUTING.md` 和 `README_EN.md`（2026-05-28 计划删除，本地早已删除）
 - 同步本地 `docker-compose.yml` 的 postgres 镜像版本为 `postgres:16-alpine`（与服务器数据卷一致；本地之前误改为 17，会导致重启容器时数据卷不兼容）
-- 无需修改源代码（修复完全靠重建镜像 + 修正构建参数）
 
 **部署注意事项：**
 - 修复完成后用户需在浏览器**强制刷新**（Cmd+Shift+R / Ctrl+Shift+R）或用无痕模式访问
 - 旧版 JS 可能被浏览器/CDN 缓存，新版 hash 名称已变化，可避免缓存问题
+- **后端修改源文件后必须**：`docker cp` 到容器内 + `docker restart` 才会生效（容器内 src 是构建时复制的，不挂载主机目录）
 - 后续部署若再次遇到考试/业务接口问题，应优先检查前端镜像构建时 `VITE_API_BASE_URL` 是否正确传递
+- 若后端代码改动较大（涉及多个文件或新增依赖），建议 `docker compose build --no-cache backend` 重建镜像而非 cp 单文件
 
 ### 2026-05-28: 前端全面更新
 
