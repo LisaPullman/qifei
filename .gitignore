@@ -9,6 +9,10 @@ coverage
 .DS_Store
 .vscode
 
+# SSH 密钥与服务器登录信息（敏感，绝不提交）
+ssh/*.pem
+ssh/*.md
+
 # 视频文件
 *.mp4
 *.avi

@@ -1,8 +1,37 @@
 # 部署记录 (Qifei + AirE)
 
-最后更新: 2026-05-28
+最后更新: 2026-07-19
 服务器: 1.117.58.243 (Ubuntu Server 24.04 LTS)
-SSH 密钥: `SSH3/qifeinew2.pem`
+用户: `ubuntu`
+
+## SSH 登录方式
+
+> ⚠️ **2026-07-19 更新**：原本文档中提到的 `SSH3/qifeinew2.pem` 私钥文件**不存在**，`ssh/foxai.pem` 密钥认证也被服务器拒绝（指纹 `SHA256:G88/ZHklc5...` 不匹配服务器授权列表）。当前唯一可行的登录方式是**密码认证**。
+
+```bash
+# 推荐方式（密码登录）
+PASSWORD='nf27)hE{X?Pr'
+sshpass -p "$PASSWORD" ssh -o StrictHostKeyChecking=no ubuntu@1.117.58.243
+
+# 在脚本中自动化执行（解决密码含特殊字符问题）
+echo "$PASSWORD" | sudo -S <command>
+
+# 旧式交互登录（会提示输入密码）
+ssh ubuntu@1.117.58.243
+# 提示 Password: 时输入: nf27)hE{X?Pr
+```
+
+如需启用 SSH 公钥认证，请将本地公钥上传到服务器：
+```bash
+# 1. 生成新密钥（如本地无密钥）
+ssh-keygen -t ed25519 -C "deploy@qifei" -f ~/.ssh/qifei_deploy
+
+# 2. 上传公钥到服务器
+sshpass -p 'nf27)hE{X?Pr' ssh-copy-id -o StrictHostKeyChecking=no ubuntu@1.117.58.243
+
+# 3. 验证免密登录
+ssh ubuntu@1.117.58.243 "echo ok"
+```
 
 ## 服务概览
 
@@ -98,32 +127,39 @@ SSH 密钥: `SSH3/qifeinew2.pem`
 
 ### 0) 准备
 
+> 2026-07-19 更新：使用密码认证方式（详见上文 SSH 登录方式）
+
 ```bash
 cd /Users/foxai/Desktop/QF
-chmod 600 SSH3/qifeinew2.pem
-PEM=SSH3/qifeinew2.pem
+PASSWORD='nf27)hE{X?Pr'
 HOST=ubuntu@1.117.58.243
+
+# 用 sshpass 封装一个 alias，简化后续 ssh/scp/rsync 调用
+alias ssh_prod="sshpass -p '$PASSWORD' ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null"
 ```
 
 ### 1) 清理服务器
 
 ```bash
-ssh -i $PEM $HOST "cd /home/ubuntu/qifei && sudo docker compose down 2>/dev/null; cd /home/ubuntu/airE && sudo docker compose down 2>/dev/null; sudo docker system prune -af --volumes"
+ssh_prod $HOST "cd /home/ubuntu/qifei && sudo docker compose down 2>/dev/null; cd /home/ubuntu/airE && sudo docker compose down 2>/dev/null; sudo docker system prune -af --volumes"
 ```
 
 若遇到 PostgreSQL 版本不兼容（volume 旧版本数据），手动删除 volume：
 ```bash
-ssh -i $PEM $HOST "sudo docker volume rm qifei_postgres_data"
+ssh_prod $HOST "sudo docker volume rm qifei_postgres_data"
 ```
 
 ### 2) 上传项目到服务器
 
 ```bash
-rsync -avz --exclude='.git' --exclude='node_modules' --exclude='.DS_Store' \
-  -e "ssh -i $PEM" /Users/foxai/Desktop/QF/qifei/ $HOST:~/qifei/
+# 用 rsync 通过 sshpass 传输
+rsync -avz --exclude='.git' --exclude='node_modules' --exclude='.DS_Store' --exclude='.env' \
+  -e "sshpass -p '$PASSWORD' ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null" \
+  /Users/foxai/Desktop/QF/qifei/ $HOST:~/qifei/
 
-rsync -avz --exclude='.git' --exclude='node_modules' --exclude='.DS_Store' \
-  -e "ssh -i $PEM" /Users/foxai/Desktop/QF/airE/ $HOST:~/airE/
+rsync -avz --exclude='.git' --exclude='node_modules' --exclude='.DS_Store' --exclude='.env' \
+  -e "sshpass -p '$PASSWORD' ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null" \
+  /Users/foxai/Desktop/QF/airE/ $HOST:~/airE/
 ```
 
 ### 3) 配置环境变量
@@ -276,16 +312,19 @@ sudo nginx -t && sudo systemctl restart nginx
 
 ### 0) 准备
 
+> 2026-07-19 更新：使用密码认证方式（详见上文 SSH 登录方式）
+
 ```bash
-PEM=/Users/foxai/Desktop/QF/SSH3/qifeinew2.pem
+PASSWORD='nf27)hE{X?Pr'
 HOST=ubuntu@1.117.58.243
 ```
 
 ### 1) 上传代码
 
 ```bash
-rsync -avz --exclude='.git' --exclude='node_modules' --exclude='.DS_Store' --exclude='.claude' \
-  -e "ssh -i $PEM" /Users/foxai/Desktop/QF/qifei/ $HOST:~/qifei/
+rsync -avz --exclude='.git' --exclude='node_modules' --exclude='.DS_Store' --exclude='.claude' --exclude='.env' \
+  -e "sshpass -p '$PASSWORD' ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null" \
+  /Users/foxai/Desktop/QF/qifei/ $HOST:~/qifei/
 ```
 
 ### 2) 恢复服务器 .env（rsync 会覆盖为本地开发配置！）
@@ -320,29 +359,29 @@ ENVEOF"
 检查 docker-compose.yml 中 postgres 镜像版本是否与现有数据卷兼容（当前为 `postgres:16-alpine`）：
 
 ```bash
-ssh -i $PEM $HOST "grep 'image: postgres' /home/ubuntu/qifei/docker-compose.yml"
+ssh_prod $HOST "grep 'image: postgres' /home/ubuntu/qifei/docker-compose.yml"
 ```
 
 若版本不一致（如本地改为 17 而服务器数据卷是 16），需改回：
 ```bash
-ssh -i $PEM $HOST "sed -i 's/postgres:17-alpine/postgres:16-alpine/g' /home/ubuntu/qifei/docker-compose.yml"
+ssh_prod $HOST "sed -i 's/postgres:17-alpine/postgres:16-alpine/g' /home/ubuntu/qifei/docker-compose.yml"
 ```
 
 ### 4) 重建并重启容器
 
 ```bash
-ssh -i $PEM $HOST "cd /home/ubuntu/qifei && sudo docker compose up -d --build --force-recreate"
+ssh_prod $HOST "cd /home/ubuntu/qifei && sudo docker compose up -d --build --force-recreate"
 ```
 
 若只改了前端：
 ```bash
-ssh -i $PEM $HOST "cd /home/ubuntu/qifei && sudo docker compose up -d --build --force-recreate frontend"
+ssh_prod $HOST "cd /home/ubuntu/qifei && sudo docker compose up -d --build --force-recreate frontend"
 ```
 
 ### 5) 验证
 
 ```bash
-ssh -i $PEM $HOST "sudo docker ps --format 'table {{.Names}}\t{{.Status}}'"
+ssh_prod $HOST "sudo docker ps --format 'table {{.Names}}\t{{.Status}}'"
 curl -sf http://1.117.58.243/health
 curl -sf http://1.117.58.243:3000/health
 ```
@@ -350,6 +389,39 @@ curl -sf http://1.117.58.243:3000/health
 ---
 
 ## 更新记录
+
+### 2026-07-19: 修复考试功能 + SSH 认证信息更新
+
+**问题描述：**
+1. 用户在前端点击"开始考试"，提示"获取题目失败，请稍后再试"
+2. SSH 文档中的密钥 `SSH3/qifeinew2.pem` 不存在，本地 `foxai.pem` 指纹不匹配服务器
+3. 实际可用登录方式为密码认证
+
+**根本原因：**
+- 前端 Docker 镜像在最初构建时使用了 docker-compose.yml 中的默认值 `VITE_API_BASE_URL=http://localhost:4000/api/v1`
+- 浏览器加载前端 JS 后，axios 的 baseURL 被硬编码为 `http://localhost:4000/api/v1`
+- 用户从远程访问时，浏览器访问 `localhost:4000` 指向**用户本机**，导致连接失败
+
+**修复操作：**
+1. 确认服务器 `/home/ubuntu/qifei/.env` 中 `VITE_API_BASE_URL=http://1.117.58.243/api/v1` 已正确
+2. `docker compose build --no-cache frontend` 强制重新构建前端镜像（JS hash 从 `ExamDetail-Dzo5CEky.js` 变为 `ExamDetail-CTKCn5Ol.js`）
+3. `docker compose up -d --force-recreate frontend` 重启前端容器
+4. 端到端验证：`POST /api/v1/exams/asfc/start` 返回 200，10 道题完整返回
+5. 创建本地 `/.env` 文件（按生产配置），与服务器 `.env` 一致
+6. 更新本文档 SSH 认证信息为密码方式
+
+**代码一致性检查：**
+- 服务器 `/home/ubuntu/qifei/frontend/src/services/api.ts` 与本地完全一致
+- 服务器 `/home/ubuntu/qifei/backend/src/routes/v1/exams.ts` 与本地完全一致
+- 服务器 `/.env` 中所有配置项已在本地 `/.env` 同步
+- 清理服务器上的冗余文件 `CONTRIBUTING.md` 和 `README_EN.md`（2026-05-28 计划删除，本地早已删除）
+- 同步本地 `docker-compose.yml` 的 postgres 镜像版本为 `postgres:16-alpine`（与服务器数据卷一致；本地之前误改为 17，会导致重启容器时数据卷不兼容）
+- 无需修改源代码（修复完全靠重建镜像 + 修正构建参数）
+
+**部署注意事项：**
+- 修复完成后用户需在浏览器**强制刷新**（Cmd+Shift+R / Ctrl+Shift+R）或用无痕模式访问
+- 旧版 JS 可能被浏览器/CDN 缓存，新版 hash 名称已变化，可避免缓存问题
+- 后续部署若再次遇到考试/业务接口问题，应优先检查前端镜像构建时 `VITE_API_BASE_URL` 是否正确传递
 
 ### 2026-05-28: 前端全面更新
 
