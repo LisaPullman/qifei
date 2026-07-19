@@ -109,7 +109,10 @@
       "Bash(git mv *)",
       "Bash(grep -rn '起飞航空航天\\\\|起飞航空简介\\\\|name: \"江苏起飞航空\"\\\\|关于起飞航空航天\\\\|加入起飞航空航天\\\\|>起飞航空<\\\\|起飞航空$' src index.html)",
       "Bash(git symbolic-ref *)",
-      "Bash(git checkout *)"
+      "Bash(git checkout *)",
+      "Bash(git merge *)",
+      "Bash(git stash *)",
+      "Bash(nslookup github.com)"
     ]
   }
 }
