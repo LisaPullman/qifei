@@ -1,5 +1,5 @@
 import { HttpError } from '../utils/errors';
-import { generateCode, isValidPhone } from '../utils/phone';
+import { generateCode, isValidPhone, verifyCode } from '../utils/phone';
 import { signRefreshToken, signToken, verifyRefreshToken } from '../utils/jwt';
 import { hashPassword, comparePassword } from '../utils/password';
 
@@ -40,6 +40,15 @@ export const registerUser = async (payload: {
     throw new HttpError('User already exists', 400);
   }
 
+  // 校验手机号格式与短信验证码（防止用未持有的手机号注册）
+  if (!isValidPhone(payload.phone)) {
+    throw new HttpError('Invalid phone number', 400);
+  }
+  const codeValid = await verifyCode(payload.phone, payload.code);
+  if (!codeValid) {
+    throw new HttpError('验证码无效或已过期', 400);
+  }
+
   // Hash password
   const passwordHash = await hashPassword(payload.password);
 
@@ -50,7 +59,7 @@ export const registerUser = async (payload: {
       passwordHash,
       name: payload.name,
       email: payload.email,
-      role: 'USER'
+      role: 'PARENT'
     },
     select: {
       id: true,

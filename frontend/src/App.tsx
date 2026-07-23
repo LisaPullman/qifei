@@ -1,5 +1,5 @@
-import { Suspense, useEffect, lazy } from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { Suspense, useEffect, lazy, type ReactNode } from 'react';
+import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import ErrorBoundary from './components/ErrorBoundary';
 import { ToastProvider } from './components/Toast';
 import Header from './components/Header';
@@ -13,6 +13,7 @@ import CompanyIntro from './components/CompanyIntro';
 import CoursePreview from './components/CoursePreview';
 import CTASection from './components/CTASection';
 import OpeningMusic from './components/OpeningMusic';
+import DisplaySettings from './pages/ExamStudent/DisplaySettings';
 
 // Pages
 const About = lazy(() => import('./pages/About'));
@@ -95,27 +96,36 @@ const HomePage = () => {
   );
 };
 
+// 学员答题区路由守卫：无学员令牌时跳转登录，避免渲染半屏页面后才被踢回登录页。
+const StudentProtectedRoute = ({ children }: { children: ReactNode }) => {
+  const token = localStorage.getItem('studentToken');
+  if (!token) return <Navigate to="/exam-student/login" replace />;
+  return <>{children}</>;
+};
+
 import { LanguageProvider } from './contexts/LanguageContext';
 
-function App() {
+// AppShell 必须在 <Router> 内部渲染：useLocation 只能在 Router 上下文中调用。
+// App 负责 Provider 与 Router 装配，AppShell 负责按路由决定全局外壳（导航/页脚/音乐）。
+function AppShell() {
   useScrollReveal();
+  const { pathname } = useLocation();
+  // 学员答题区是独立全屏界面（自带头部与返回入口），隐藏官网全局导航/页脚，避免重复。
+  const isStudentArea = pathname.startsWith('/exam-student') && pathname !== '/exam-student/login';
 
   return (
-    <ErrorBoundary>
-      <LanguageProvider>
-        <ToastProvider>
-          <Router>
-            <div className="min-h-screen site-shell">
-              <OpeningMusic />
-              <ScrollToTop />
-              <Header />
+    <div className="min-h-screen site-shell">
+      <OpeningMusic />
+      <ScrollToTop />
+      {!isStudentArea && <Header />}
+      <DisplaySettings />
 
-              {/* 跳转到主内容的链接 */}
-              <a href="#main-content" className="skip-to-main">跳转到主内容</a>
+      {/* 跳转到主内容的链接 */}
+      <a href="#main-content" className="skip-to-main">跳转到主内容</a>
 
-              <main id="main-content" tabIndex={-1}>
-                <Suspense fallback={<div className="p-8 text-center text-gray-400">加载中...</div>}>
-                  <Routes>
+      <main id="main-content" tabIndex={-1}>
+        <Suspense fallback={<div className="p-8 text-center text-gray-400">加载中...</div>}>
+          <Routes>
                     <Route path="/" element={<HomePage />} />
                     <Route path="/about" element={<About />} />
                     <Route path="/courses" element={<Courses />} />
@@ -146,11 +156,11 @@ function App() {
                     />
                     <Route path="/admin/pilots" element={<Navigate to="/admin-login" replace />} />
                     <Route path="/exam-student/login" element={<ExamStudentLogin />} />
-                    <Route path="/exam-student" element={<ExamStudentHome />} />
-                    <Route path="/exam-student/practice" element={<Practice />} />
-                    <Route path="/exam-student/exam" element={<ExamSession />} />
-                    <Route path="/exam-student/wrong-questions" element={<WrongQuestions />} />
-                    <Route path="/exam-student/leaderboard" element={<Leaderboard />} />
+                    <Route path="/exam-student" element={<StudentProtectedRoute><ExamStudentHome /></StudentProtectedRoute>} />
+                    <Route path="/exam-student/practice" element={<StudentProtectedRoute><Practice /></StudentProtectedRoute>} />
+                    <Route path="/exam-student/exam" element={<StudentProtectedRoute><ExamSession /></StudentProtectedRoute>} />
+                    <Route path="/exam-student/wrong-questions" element={<StudentProtectedRoute><WrongQuestions /></StudentProtectedRoute>} />
+                    <Route path="/exam-student/leaderboard" element={<StudentProtectedRoute><Leaderboard /></StudentProtectedRoute>} />
                     <Route path="/orders" element={<Orders />} />
                     <Route path="/orders/:id" element={<OrderDetail />} />
                     <Route path="/awards" element={<Awards />} />
@@ -169,9 +179,19 @@ function App() {
                 </Suspense>
               </main>
 
-              <BackToTop />
-              <Footer />
-            </div>
+      {!isStudentArea && <BackToTop />}
+      {!isStudentArea && <Footer />}
+    </div>
+  );
+}
+
+function App() {
+  return (
+    <ErrorBoundary>
+      <LanguageProvider>
+        <ToastProvider>
+          <Router>
+            <AppShell />
           </Router>
         </ToastProvider>
       </LanguageProvider>

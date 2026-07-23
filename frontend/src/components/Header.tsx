@@ -14,6 +14,7 @@ const NAV_TRANSLATIONS: Record<string, { zh: string; en: string }> = {
   "周边商城": { zh: "周边商城", en: "Shop" },
   "起飞风采": { zh: "起飞风采", en: "Profiles" },
   "互动游戏": { zh: "互动游戏", en: "Games" },
+  "军航互动": { zh: "军航互动", en: "Military Aviation" },
   "后台管理": { zh: "后台管理", en: "Admin" },
   "家长中心": { zh: "家长中心", en: "Parents" },
   "关于我们": { zh: "关于我们", en: "About" }

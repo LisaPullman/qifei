@@ -21,8 +21,10 @@ const env = {
   databaseUrl: getEnvVar('DATABASE_URL'),
   jwtSecret: getEnvVar('JWT_SECRET'),
   jwtRefreshSecret: getEnvVar('JWT_REFRESH_SECRET'),
-  examStudentJwtSecret: getEnvVar('EXAM_STUDENT_JWT_SECRET', process.env.JWT_SECRET || 'development-student-secret', true),
-  examStudentJwtRefreshSecret: getEnvVar('EXAM_STUDENT_JWT_REFRESH_SECRET', process.env.JWT_REFRESH_SECRET || 'development-student-refresh-secret', true),
+  // 学员考试令牌使用独立密钥，绝不回落到管理员 JWT_SECRET，避免两类令牌互通。
+  // 生产环境务必显式设置 EXAM_STUDENT_JWT_SECRET / EXAM_STUDENT_JWT_REFRESH_SECRET。
+  examStudentJwtSecret: getEnvVar('EXAM_STUDENT_JWT_SECRET', 'development-student-secret', true),
+  examStudentJwtRefreshSecret: getEnvVar('EXAM_STUDENT_JWT_REFRESH_SECRET', 'development-student-refresh-secret', true),
   tokenExpiresIn: getEnvVar('TOKEN_EXPIRES_IN', '1h'),
   refreshTokenExpiresIn: getEnvVar('REFRESH_TOKEN_EXPIRES_IN', '7d'),
   redisUrl: getEnvVar('REDIS_URL', 'redis://localhost:6379'),

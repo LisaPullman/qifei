@@ -141,7 +141,10 @@
       "Bash(open *)",
       "Read(//private/tmp/**)",
       "Bash(perl -ne 'print if /ERROR|error|DevTools|Written|timeout/i' /tmp/qifei-chrome.log)",
-      "Bash(perl -ne 'print \"$1\\\\n\" if /<title>\\(.*?\\)<\\\\/title>/')"
+      "Bash(perl -ne 'print \"$1\\\\n\" if /<title>\\(.*?\\)<\\\\/title>/')",
+      "Bash(grep -v \":0$\")",
+      "Bash(docker cp *)",
+      "Bash(npx tsc *)"
     ]
   },
   "enabledMcpjsonServers": [

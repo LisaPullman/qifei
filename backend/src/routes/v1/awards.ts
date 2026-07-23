@@ -12,7 +12,7 @@ router.get(
   requireAuth,
   asyncHandler(async (req, res) => {
     const certificates = await prisma.certificate.findMany({
-      where: { student: { parentId: req.user!.id } },
+      where: { student: { userId: req.user!.id } },
       include: { student: true }
     });
     res.json(certificates);
@@ -24,7 +24,7 @@ router.get(
   requireAuth,
   asyncHandler(async (req, res) => {
     const badges = await prisma.badge.findMany({
-      where: { student: { parentId: req.user!.id } },
+      where: { student: { userId: req.user!.id } },
       include: { student: true }
     });
     res.json(badges);
@@ -36,7 +36,7 @@ router.get(
   requireAuth,
   asyncHandler(async (req, res) => {
     const certificate = await prisma.certificate.findFirst({
-      where: { id: Number(req.params.id), student: { parentId: req.user!.id } },
+      where: { id: Number(req.params.id), student: { userId: req.user!.id } },
       include: { student: true }
     });
     if (!certificate) throw new HttpError('Certificate not found', 404);
@@ -49,7 +49,7 @@ router.get(
   requireAuth,
   asyncHandler(async (req, res) => {
     const badge = await prisma.badge.findFirst({
-      where: { id: Number(req.params.id), student: { parentId: req.user!.id } },
+      where: { id: Number(req.params.id), student: { userId: req.user!.id } },
       include: { student: true }
     });
     if (!badge) throw new HttpError('Badge not found', 404);

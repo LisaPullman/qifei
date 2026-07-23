@@ -5,8 +5,9 @@ import { HttpError } from '../utils/errors';
 
 const generateTransactionId = () => `TX-${Date.now()}-${Math.floor(Math.random() * 10000)}`;
 
-export const createPayment = async (orderId: number, method: PaymentMethod) => {
-  const order = await prisma.order.findUnique({ where: { id: orderId } });
+export const createPayment = async (orderId: number, method: PaymentMethod, userId: number) => {
+  // 仅允许订单所属用户发起支付，防止跨用户越权支付
+  const order = await prisma.order.findFirst({ where: { id: orderId, userId } });
   if (!order) throw new HttpError('Order not found', 404);
 
   return prisma.payment.create({
@@ -42,8 +43,9 @@ export const markPaymentFailed = async (transactionId: string) => {
   });
 };
 
-export const getPaymentStatus = async (orderId: number) => {
-  const payment = await prisma.payment.findUnique({ where: { orderId } });
+export const getPaymentStatus = async (orderId: number, userId: number) => {
+  // 通过 order.userId 校验归属，避免越权查询他人订单的支付状态
+  const payment = await prisma.payment.findFirst({ where: { orderId, order: { userId } } });
   if (!payment) throw new HttpError('Payment not found', 404);
   return payment;
 };

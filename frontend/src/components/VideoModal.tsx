@@ -14,10 +14,19 @@ interface VideoModalProps {
 const VideoModal = ({ isOpen, onClose, videoSrc, title, subtitle }: VideoModalProps) => {
   const videoRef = useRef<HTMLVideoElement>(null);
 
-  // Handle ESC key to close
+  // 用 ref 缓存最新的 onClose，避免父组件重渲染导致 effect 重新跑
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  // Handle ESC key to close + auto play / reset on open/close
+  // 依赖仅 [isOpen]：父组件每 4 秒因 slogan 轮播重渲染并传入新的 onClose 引用，
+  // 若把它放进依赖，effect 每次都会跑 cleanup（pause + currentTime=0）再 play()，
+  // 表现为视频反复从头开始播放。
   useEffect(() => {
     const handleEsc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') onCloseRef.current();
     };
 
     if (isOpen) {
@@ -30,13 +39,13 @@ const VideoModal = ({ isOpen, onClose, videoSrc, title, subtitle }: VideoModalPr
 
     return () => {
       window.removeEventListener('keydown', handleEsc);
-      // Pause and reset when closed
-      if (videoRef.current) {
+      // 仅在 modal 真正关闭时（isOpen 由 true → false）才暂停并重置进度
+      if (!isOpen && videoRef.current) {
         videoRef.current.pause();
         videoRef.current.currentTime = 0;
       }
     };
-  }, [isOpen, onClose]);
+  }, [isOpen]);
 
   // Prevent body scroll when modal is open
   useEffect(() => {

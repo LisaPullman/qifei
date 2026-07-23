@@ -113,7 +113,7 @@ router.post(
   asyncHandler(async (req, res) => {
     const { method } = req.body as { method?: PaymentMethod };
     if (!method) throw new HttpError('Payment method required', 400);
-    const payment = await createPayment(Number(req.params.id), method);
+    const payment = await createPayment(Number(req.params.id), method, req.user!.id);
     res.json(payment);
   })
 );
@@ -122,7 +122,7 @@ router.get(
   '/:id/status',
   requireAuth,
   asyncHandler(async (req, res) => {
-    const payment = await getPaymentStatus(Number(req.params.id));
+    const payment = await getPaymentStatus(Number(req.params.id), req.user!.id);
     res.json(payment);
   })
 );

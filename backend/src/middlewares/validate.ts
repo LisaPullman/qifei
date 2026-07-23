@@ -3,10 +3,14 @@ import { ZodError, ZodSchema } from 'zod';
 
 import { HttpError } from '../utils/errors';
 
-export const validate = (schema: ZodSchema) => {
+export const validate = (schema: ZodSchema, where: 'body' | 'query' | 'params' = 'body') => {
   return (req: Request, _res: Response, next: NextFunction) => {
     try {
-      schema.parse(req.body);
+      const parsed = schema.parse(req[where]);
+      // 把校验/转换后的值（例如 .transform(Number)）写回，供后续 handler 使用
+      if (where === 'params') req.params = parsed as any;
+      else if (where === 'query') req.query = parsed as any;
+      else req.body = parsed;
       next();
     } catch (error) {
       if (error instanceof ZodError) {

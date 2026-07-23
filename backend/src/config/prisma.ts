@@ -14,20 +14,8 @@ const prisma = new PrismaClient({
   },
 });
 
-// Middleware for logging queries in development
-prisma.$use(async (params, next) => {
-  const before = Date.now();
-  const result = await next(params);
-  const after = Date.now();
-
-  if (env.nodeEnv === 'development') {
-    logger.info(`Query ${params.model}.${params.action}`, {
-      duration: `${after - before}ms`,
-    });
-  }
-
-  return result;
-});
+// Prisma 5 已弃用 $use 中间件，查询日志改由 PrismaClient 的 log 选项输出
+// （上方 log: ['query', 'error', 'warn']），不再额外挂载 $use。
 
 // Graceful shutdown
 process.on('beforeExit', async () => {

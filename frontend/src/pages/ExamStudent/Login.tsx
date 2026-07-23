@@ -1,9 +1,9 @@
 import { FormEvent, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { studentApi } from './api';
+import { studentApi, studentLogout } from './api';
 
 export default function ExamStudentLogin() {
   const nav = useNavigate(); const [studentNo, setStudentNo] = useState(''); const [password, setPassword] = useState(''); const [error, setError] = useState(''); const [loading, setLoading] = useState(false);
-  const submit = async (e: FormEvent) => { e.preventDefault(); setLoading(true); setError(''); try { const { data } = await studentApi.post('/exam-student/auth/login', { studentNo, password }); localStorage.setItem('studentToken', data.token); localStorage.setItem('studentRefreshToken', data.refreshToken); nav('/exam-student'); } catch (err: any) { setError(err.response?.data?.error?.message || err.response?.data?.message || '登录失败，请检查学号和密码'); } finally { setLoading(false); } };
+  const submit = async (e: FormEvent) => { e.preventDefault(); setLoading(true); setError(''); try { const { data } = await studentApi.post('/exam-student/auth/login', { studentNo, password }); studentLogout(); localStorage.setItem('studentToken', data.token); localStorage.setItem('studentRefreshToken', data.refreshToken); nav('/exam-student'); } catch (err: any) { setError(err.response?.data?.error?.message || err.response?.data?.message || '登录失败，请检查学号和密码'); } finally { setLoading(false); } };
   return <div className="min-h-screen bg-slate-950 flex items-center justify-center p-5"><form onSubmit={submit} className="w-full max-w-md rounded-2xl bg-white p-8 shadow-2xl"><h1 className="text-2xl font-bold text-slate-900">学员考试登录</h1><p className="mt-2 text-slate-500">使用管理员提供的学号和初始密码登录</p>{error && <p className="mt-4 rounded bg-red-50 p-3 text-red-600">{error}</p>}<label className="mt-6 block text-sm font-medium">学号<input required value={studentNo} onChange={e => setStudentNo(e.target.value)} className="mt-1 w-full rounded border p-3" placeholder="S26000001" /></label><label className="mt-4 block text-sm font-medium">密码<input required type="password" value={password} onChange={e => setPassword(e.target.value)} className="mt-1 w-full rounded border p-3" /></label><button disabled={loading} className="mt-6 w-full rounded bg-sky-600 p-3 font-medium text-white disabled:opacity-50">{loading ? '登录中…' : '进入答题区'}</button></form></div>;
 }

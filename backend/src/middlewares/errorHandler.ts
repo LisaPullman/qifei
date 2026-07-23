@@ -11,22 +11,6 @@ export const errorHandler = (
   res: Response,
   _next: NextFunction
 ) => {
-  // Prisma model not in schema (e.g. prisma.course is undefined) → graceful fallback
-  // for GET requests return empty data so the frontend still renders.
-  if (
-    err instanceof TypeError &&
-    err.message.includes("Cannot read properties of undefined") &&
-    req.method === 'GET'
-  ) {
-    logger.warn('Prisma model not available – returning empty response', {
-      path: req.path,
-      message: err.message,
-    });
-    const emptyBody = req.path.endsWith('s') ? [] : null;
-    res.status(200).json(emptyBody);
-    return;
-  }
-
   const httpError = err instanceof HttpError ? err : new HttpError('Internal server error', 500);
 
   // Log errors with context

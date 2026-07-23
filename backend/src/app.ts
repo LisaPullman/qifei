@@ -34,7 +34,16 @@ app.use((req, res, next) => {
 });
 
 app.use(express.json({ limit: '2mb' }));
-app.use('/uploads', express.static('uploads'));
+// 静态上传目录：SVG 可能内嵌脚本，强制作为附件下载并加 nosniff，避免存储型 XSS；
+// 路径解析以 process.cwd() 为基准（Docker 内为 /app，与上传目录一致）。
+app.use('/uploads', express.static('uploads', {
+  setHeaders: (res, filePath) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    if (filePath.toLowerCase().endsWith('.svg')) {
+      res.setHeader('Content-Disposition', 'attachment');
+    }
+  },
+}));
 app.use(requestLogger);
 
 // Enhanced health check endpoint

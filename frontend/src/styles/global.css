@@ -233,6 +233,289 @@ video {
   z-index: 1;
 }
 
+/* Student exam accessibility controls */
+.exam-display-settings {
+  position: fixed !important;
+  right: 18px;
+  bottom: 24px;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px;
+  border: 1px solid #cbd5e1;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.96);
+  color: #0f172a;
+  box-shadow: 0 16px 40px rgba(15, 23, 42, 0.22);
+  backdrop-filter: blur(12px);
+}
+
+.exam-display-button {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 7px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  color: inherit;
+  font: 800 14px/1 var(--font-body);
+  cursor: pointer;
+  transition: background-color 160ms ease, transform 160ms ease;
+}
+
+.exam-display-button:hover {
+  background: #e0f2fe;
+  transform: translateY(-1px);
+}
+
+.exam-display-button:focus-visible {
+  outline: 3px solid #38bdf8;
+  outline-offset: 2px;
+}
+
+.exam-display-button svg {
+  width: 19px;
+  height: 19px;
+}
+
+.exam-display-divider {
+  width: 1px;
+  height: 26px;
+  background: #cbd5e1;
+}
+
+html.exam-student-active #main-content > main,
+html.exam-student-active #main-content > .exam-student-home {
+  padding-bottom: 104px !important;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+}
+
+html.exam-student-active #main-content button,
+html.exam-student-active #main-content label,
+html.exam-student-active #main-content input {
+  font-weight: 600;
+}
+
+html.exam-student-font-large #main-content .text-xs {
+  font-size: 0.875rem !important;
+  line-height: 1.35rem !important;
+}
+
+html.exam-student-font-large #main-content .text-sm {
+  font-size: 1rem !important;
+  line-height: 1.65rem !important;
+}
+
+html.exam-student-font-large #main-content .text-lg {
+  font-size: 1.25rem !important;
+  line-height: 1.9rem !important;
+}
+
+html.exam-student-font-large #main-content .text-xl {
+  font-size: 1.375rem !important;
+  line-height: 2rem !important;
+}
+
+html.exam-student-font-large #main-content .text-2xl {
+  font-size: 1.625rem !important;
+  line-height: 2.2rem !important;
+}
+
+html.exam-student-font-large #main-content .text-3xl {
+  font-size: 2rem !important;
+  line-height: 2.5rem !important;
+}
+
+html.exam-student-font-xlarge #main-content {
+  font-size: 1.125rem;
+}
+
+html.exam-student-font-xlarge #main-content .text-xs {
+  font-size: 1rem !important;
+  line-height: 1.6rem !important;
+}
+
+html.exam-student-font-xlarge #main-content .text-sm {
+  font-size: 1.125rem !important;
+  line-height: 1.8rem !important;
+}
+
+html.exam-student-font-xlarge #main-content .text-lg {
+  font-size: 1.375rem !important;
+  line-height: 2rem !important;
+}
+
+html.exam-student-font-xlarge #main-content .text-xl {
+  font-size: 1.5rem !important;
+  line-height: 2.15rem !important;
+}
+
+html.exam-student-font-xlarge #main-content .text-2xl {
+  font-size: 1.8rem !important;
+  line-height: 2.35rem !important;
+}
+
+html.exam-student-font-xlarge #main-content .text-3xl {
+  font-size: 2.25rem !important;
+  line-height: 2.7rem !important;
+}
+
+html.exam-student-dark .exam-display-settings {
+  border-color: #334155;
+  background: rgba(15, 23, 42, 0.96);
+  color: #f8fafc;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.48);
+}
+
+html.exam-student-dark .exam-display-button:hover {
+  background: #1e3a5f;
+}
+
+html.exam-student-dark .exam-display-divider {
+  background: #475569;
+}
+
+html.exam-student-dark #main-content > main,
+html.exam-student-dark #main-content .bg-slate-50,
+html.exam-student-dark #main-content .bg-slate-100 {
+  background-color: #020617 !important;
+  color: #f8fafc !important;
+}
+
+html.exam-student-dark #main-content .bg-white {
+  background-color: #0f172a !important;
+}
+
+html.exam-student-dark #main-content .bg-slate-950 {
+  background-color: #020617 !important;
+}
+
+html.exam-student-dark #main-content .text-slate-950,
+html.exam-student-dark #main-content .text-slate-900,
+html.exam-student-dark #main-content .text-slate-800 {
+  color: #f8fafc !important;
+}
+
+html.exam-student-dark #main-content .text-slate-700,
+html.exam-student-dark #main-content .text-slate-600,
+html.exam-student-dark #main-content .text-slate-500,
+html.exam-student-dark #main-content .text-slate-400 {
+  color: #cbd5e1 !important;
+}
+
+html.exam-student-dark #main-content .border-slate-100,
+html.exam-student-dark #main-content .border-slate-200 {
+  border-color: #334155 !important;
+}
+
+html.exam-student-dark #main-content .bg-sky-50 {
+  background-color: #082f49 !important;
+}
+
+html.exam-student-dark #main-content .bg-emerald-50,
+html.exam-student-dark #main-content .bg-emerald-100 {
+  background-color: #052e2b !important;
+}
+
+html.exam-student-dark #main-content .bg-rose-50,
+html.exam-student-dark #main-content .bg-rose-100 {
+  background-color: #4c0519 !important;
+}
+
+html.exam-student-dark #main-content .bg-amber-50,
+html.exam-student-dark #main-content .bg-amber-100 {
+  background-color: #451a03 !important;
+}
+
+html.exam-student-dark #main-content .text-sky-700,
+html.exam-student-dark #main-content .text-sky-800,
+html.exam-student-dark #main-content .text-sky-900 {
+  color: #7dd3fc !important;
+}
+
+html.exam-student-dark #main-content .text-emerald-700,
+html.exam-student-dark #main-content .text-emerald-800,
+html.exam-student-dark #main-content .text-emerald-900 {
+  color: #6ee7b7 !important;
+}
+
+html.exam-student-dark #main-content .text-rose-700,
+html.exam-student-dark #main-content .text-rose-800,
+html.exam-student-dark #main-content .text-rose-900 {
+  color: #fda4af !important;
+}
+
+html.exam-student-dark #main-content .text-amber-700,
+html.exam-student-dark #main-content .text-amber-800,
+html.exam-student-dark #main-content .text-amber-900 {
+  color: #fcd34d !important;
+}
+
+html.exam-student-dark #main-content input {
+  border-color: #475569 !important;
+  background-color: #0f172a !important;
+  color: #f8fafc !important;
+}
+
+html.exam-student-active:not(.exam-student-dark) .exam-student-home {
+  background: #f8fafc !important;
+  color: #0f172a !important;
+}
+
+html.exam-student-active:not(.exam-student-dark) .exam-student-home-header {
+  border-color: #e2e8f0 !important;
+  background: rgba(255, 255, 255, 0.94) !important;
+  color: #0f172a !important;
+}
+
+html.exam-student-active:not(.exam-student-dark) .exam-student-home-header .text-slate-300 {
+  color: #475569 !important;
+}
+
+html.exam-student-active:not(.exam-student-dark) .exam-student-hero {
+  border-color: #bae6fd !important;
+  background: linear-gradient(135deg, #ffffff, #e0f2fe) !important;
+  color: #0f172a !important;
+}
+
+html.exam-student-active:not(.exam-student-dark) .exam-student-hero .text-slate-300 {
+  color: #475569 !important;
+}
+
+html.exam-student-active:not(.exam-student-dark) .exam-student-hero .text-white {
+  color: #0f172a !important;
+}
+
+html.exam-student-active:not(.exam-student-dark) .exam-student-mode-card {
+  border-color: #cbd5e1 !important;
+  background: #ffffff !important;
+  color: #0369a1 !important;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+}
+
+html.exam-student-active:not(.exam-student-dark) .exam-student-mode-card .text-white {
+  color: #0f172a !important;
+}
+
+html.exam-student-active:not(.exam-student-dark) .exam-student-mode-card .text-slate-300 {
+  color: #475569 !important;
+}
+
+@media (max-width: 640px) {
+  .exam-display-settings {
+    right: 10px;
+    bottom: 12px;
+  }
+
+  .exam-display-button {
+    padding: 0 10px;
+  }
+}
+
 .hero-dream {
   background: radial-gradient(circle at 20% 20%, rgba(255, 122, 69, 0.18), transparent 45%),
     radial-gradient(circle at 75% 10%, rgba(80, 209, 255, 0.25), transparent 45%),

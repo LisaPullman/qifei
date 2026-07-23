@@ -46,7 +46,7 @@ router.get(
   requireAuth,
   asyncHandler(async (req, res) => {
     const enrollments = await prisma.enrollment.findMany({
-      where: { student: { parentId: req.user!.id } },
+      where: { student: { userId: req.user!.id } },
       include: { course: true },
       orderBy: { enrolledAt: 'desc' }
     });
@@ -94,7 +94,7 @@ router.get(
     if (!studentId) throw new HttpError('studentId is required', 400);
 
     const enrollment = await prisma.enrollment.findFirst({
-      where: { courseId, studentId, student: { parentId: req.user!.id } }
+      where: { courseId, studentId, student: { userId: req.user!.id } }
     });
     if (!enrollment) throw new HttpError('Enrollment not found', 404);
     res.json(enrollment);

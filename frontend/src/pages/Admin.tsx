@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { LogOut, RefreshCw, Plus, Edit3, Trash2, X } from 'lucide-react';
+import { LogOut, RefreshCw, Plus, Edit3, Trash2, X, Upload, ImageIcon, Loader2 } from 'lucide-react';
 
 import { api } from '../services/api';
 import { useAuth } from '../hooks/useAuth';
 import { useAppSelector } from '../hooks/useStore';
+import { uploadStudentPhoto } from '../services/upload';
 
 
-type FieldType = 'text' | 'number' | 'textarea' | 'select' | 'date' | 'datetime' | 'checkbox' | 'json';
+type FieldType = 'text' | 'number' | 'textarea' | 'select' | 'date' | 'datetime' | 'checkbox' | 'json' | 'image';
 
 type FieldConfig = {
   key: string;
@@ -39,7 +40,7 @@ const Admin = () => {
         { key: 'birthDate', label: '出生日期', type: 'date', required: true },
         { key: 'school', label: '学校', type: 'text' },
         { key: 'gradeLevel', label: '年级', type: 'number' },
-        { key: 'photoUrl', label: '头像URL', type: 'text' },
+        { key: 'photoUrl', label: '学员头像', type: 'image' },
         { key: 'homeAddress', label: '家庭地址', type: 'textarea' },
         { key: 'guardianName', label: '监护人姓名', type: 'text' },
         { key: 'guardianEmployer', label: '监护人单位', type: 'text' },
@@ -125,6 +126,9 @@ const Admin = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingRow, setEditingRow] = useState<any | null>(null);
   const [formValues, setFormValues] = useState<Record<string, any>>({});
+  // image 字段专用：保存待上传的 File + 上传中状态
+  const [imageFiles, setImageFiles] = useState<Record<string, File>>({});
+  const [imageUploading, setImageUploading] = useState<Record<string, boolean>>({});
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -151,6 +155,8 @@ const Admin = () => {
       else initial[f.key] = '';
     });
     setFormValues(initial);
+    setImageFiles({});
+    setImageUploading({});
     setIsModalOpen(true);
   }, [active.fields]);
 
@@ -175,6 +181,8 @@ const Admin = () => {
       }
     });
     setFormValues(initial);
+    setImageFiles({});
+    setImageUploading({});
     setIsModalOpen(true);
   }, [active.fields]);
 
@@ -211,7 +219,22 @@ const Admin = () => {
   const handleSubmit = useCallback(async () => {
     setError(null);
     try {
-      const payload = buildPayload(formValues, !editingRow);
+      // 1. 先把已选的图片文件全部上传，把返回的 URL 写回 formValues
+      const updatedValues = { ...formValues };
+      const pendingFields = Object.entries(imageFiles);
+      if (pendingFields.length > 0) {
+        for (const [fieldKey, file] of pendingFields) {
+          setImageUploading((prev) => ({ ...prev, [fieldKey]: true }));
+          try {
+            const uploaded = await uploadStudentPhoto(file);
+            updatedValues[fieldKey] = uploaded.url;
+          } finally {
+            setImageUploading((prev) => ({ ...prev, [fieldKey]: false }));
+          }
+        }
+      }
+
+      const payload = buildPayload(updatedValues, !editingRow);
       for (const field of active.fields) {
         if (field.required && (payload[field.key] === undefined || payload[field.key] === null || payload[field.key] === '')) {
           throw new Error(`${field.label}为必填项`);
@@ -223,11 +246,13 @@ const Admin = () => {
         await api.post(active.endpoint, payload);
       }
       setIsModalOpen(false);
+      setImageFiles({});
+      setImageUploading({});
       await loadData();
     } catch (err: any) {
       setError(err?.message || '提交失败');
     }
-  }, [active.endpoint, active.fields, formValues, editingRow, buildPayload, loadData]);
+  }, [active.endpoint, active.fields, formValues, editingRow, buildPayload, loadData, imageFiles]);
 
   const handleDelete = useCallback(async (row: any) => {
     if (!confirm(`确认删除 ${active.label} ID=${row.id}？`)) return;
@@ -366,7 +391,7 @@ const Admin = () => {
 
             <div className="grid md:grid-cols-2 gap-4 max-h-[60vh] overflow-auto pr-2">
               {active.fields.map((field) => (
-                <div key={field.key} className={field.type === 'textarea' || field.type === 'json' ? 'md:col-span-2' : ''}>
+                <div key={field.key} className={field.type === 'textarea' || field.type === 'json' || field.type === 'image' ? 'md:col-span-2' : ''}>
                   <label className="block text-sm text-gray-300 mb-2">
                     {field.label}{field.required ? ' *' : ''}
                   </label>
@@ -398,6 +423,21 @@ const Admin = () => {
                       />
                       <span className="text-sm text-gray-300">启用</span>
                     </label>
+                  ) : field.type === 'image' ? (
+                    <ImageField
+                      value={formValues[field.key]}
+                      pendingFile={imageFiles[field.key]}
+                      uploading={Boolean(imageUploading[field.key])}
+                      onPick={(file) => setImageFiles((prev) => ({ ...prev, [field.key]: file }))}
+                      onClear={() => {
+                        setImageFiles((prev) => {
+                          const next = { ...prev };
+                          delete next[field.key];
+                          return next;
+                        });
+                        setFormValues((prev) => ({ ...prev, [field.key]: '' }));
+                      }}
+                    />
                   ) : (
                     <input
                       type={field.type === 'number' ? 'number' : field.type === 'date' ? 'date' : field.type === 'datetime' ? 'datetime-local' : 'text'}
@@ -434,3 +474,84 @@ const Admin = () => {
 };
 
 export default Admin;
+
+interface ImageFieldProps {
+  value?: string;
+  pendingFile?: File;
+  uploading?: boolean;
+  onPick: (file: File) => void;
+  onClear: () => void;
+}
+
+const ACCEPTED_IMAGE_TYPES = 'image/jpeg,image/jpg,image/png,image/gif,image/webp,image/bmp,image/svg+xml';
+
+const ImageField = ({ value, pendingFile, uploading, onPick, onClear }: ImageFieldProps) => {
+  const [localPreview, setLocalPreview] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!pendingFile) {
+      setLocalPreview(null);
+      return;
+    }
+    const url = URL.createObjectURL(pendingFile);
+    setLocalPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [pendingFile]);
+
+  const previewSrc = pendingFile ? localPreview : (value || null);
+  const fileName = pendingFile?.name;
+
+  return (
+    <div className="flex items-start gap-4">
+      <div className="w-32 h-32 rounded-xl border border-white/10 bg-white/5 flex items-center justify-center overflow-hidden flex-shrink-0">
+        {previewSrc ? (
+          <img src={previewSrc} alt="头像预览" className="w-full h-full object-cover" />
+        ) : (
+          <ImageIcon className="w-10 h-10 text-gray-500" />
+        )}
+      </div>
+      <div className="flex-1 min-w-0">
+        <label className="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-cyan-500/20 text-cyan-100 hover:bg-cyan-500/30 cursor-pointer text-sm">
+          <Upload className="w-4 h-4" />
+          选择图片
+          <input
+            type="file"
+            accept={ACCEPTED_IMAGE_TYPES}
+            className="hidden"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) onPick(file);
+              e.target.value = '';
+            }}
+          />
+        </label>
+        {fileName && (
+          <p className="mt-2 text-xs text-gray-400 truncate" title={fileName}>
+            待上传：{fileName}
+          </p>
+        )}
+        {!fileName && value && (
+          <p className="mt-2 text-xs text-gray-400 truncate" title={value}>
+            已有：{value.split('/').pop()}
+          </p>
+        )}
+        <p className="mt-1 text-xs text-gray-500">支持 jpg / png / gif / webp / bmp / svg，单张 ≤ 5MB</p>
+        {(value || pendingFile) && (
+          <button
+            type="button"
+            onClick={onClear}
+            className="mt-2 text-xs text-red-300 hover:text-red-200"
+          >
+            移除
+          </button>
+        )}
+      </div>
+      {uploading && (
+        <div className="absolute inset-0 bg-black/40 rounded-2xl flex items-center justify-center text-sm text-white">
+          <Loader2 className="w-4 h-4 animate-spin mr-2" />
+          上传中...
+        </div>
+      )}
+    </div>
+  );
+};

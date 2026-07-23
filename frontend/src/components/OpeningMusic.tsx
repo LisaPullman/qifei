@@ -1,26 +1,32 @@
 import { Music2, Pause, Play, Volume2, VolumeX } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useLocation } from 'react-router-dom';
 
 const MUSIC_SOURCE = '/music/起飞！少年机长.mp3';
 const VOLUME_STORAGE_KEY = 'qifei-opening-music-volume';
+const DEFAULT_VOLUME = 0.1;
 
 /** Persistent, floating homepage music controller. Hover to reveal the volume rail; tap works on touch devices. */
 export default function OpeningMusic() {
+  const { pathname } = useLocation();
   const audioRef = useRef<HTMLAudioElement>(null);
+  const isExamArea = pathname.startsWith('/exam-student');
   const [isPlaying, setIsPlaying] = useState(false);
   const [volume, setVolume] = useState(() => {
     const saved = Number(window.localStorage.getItem(VOLUME_STORAGE_KEY));
-    return Number.isFinite(saved) && saved >= 0 && saved <= 1 ? saved : 0.55;
+    // 0 不视为有效持久值（避免"上次静音 → 刷新后仍是 0"，始终保证默认 10%）
+    return Number.isFinite(saved) && saved > 0 && saved <= 1 ? saved : DEFAULT_VOLUME;
   });
-  const [previousVolume, setPreviousVolume] = useState(volume || 0.55);
-  const [isOpen, setIsOpen] = useState(false);
+  const [previousVolume, setPreviousVolume] = useState(volume || DEFAULT_VOLUME);
+  const [isOpen, setIsOpen] = useState(true);
 
   useEffect(() => {
+    // 学员答题区（含正式考试）不播放背景音乐，避免干扰考试专注度。
+    if (isExamArea) return;
     const audio = audioRef.current;
     if (!audio) return;
-    audio.volume = volume;
-
+    // 音量由下方独立的 volume effect 维护，这里只负责挂载播放与事件监听。
     const start = () => { void audio.play().catch(() => undefined); };
     const onPlay = () => setIsPlaying(true);
     const onPause = () => setIsPlaying(false);
@@ -35,11 +41,14 @@ export default function OpeningMusic() {
       window.removeEventListener('pointerdown', start);
       window.removeEventListener('keydown', start);
     };
-  }, []);
+  }, [isExamArea]);
 
   useEffect(() => {
     if (audioRef.current) audioRef.current.volume = volume;
-    window.localStorage.setItem(VOLUME_STORAGE_KEY, String(volume));
+    // 仅持久化非零音量；静音状态不写入，避免下次刷新时把默认 10% 覆盖为 0
+    if (volume > 0) {
+      window.localStorage.setItem(VOLUME_STORAGE_KEY, String(volume));
+    }
   }, [volume]);
 
   const changeVolume = (next: number) => {
@@ -52,9 +61,11 @@ export default function OpeningMusic() {
     if (audio.paused) void audio.play().catch(() => undefined);
     else audio.pause();
   };
-  const toggleMute = () => changeVolume(volume > 0 ? 0 : previousVolume || 0.55);
+  const toggleMute = () => changeVolume(volume > 0 ? 0 : previousVolume || DEFAULT_VOLUME);
   const muted = volume === 0;
   const VolumeIcon = muted ? VolumeX : Volume2;
+
+  if (isExamArea) return null;
 
   const controller = (
     <aside

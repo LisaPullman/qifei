@@ -208,7 +208,7 @@ User {
   passwordHash String    @map("password_hash")
   name         String
   email        String?   @unique
-  role         UserRole  @default(USER)   // ADMIN | USER
+  role         UserRole  @default(PARENT) // PARENT | ADMIN
   isActive     Boolean   @default(true)
   students     Student[]
   @@index([phone])  @@index([role])
@@ -340,7 +340,7 @@ docker compose exec -T db psql -U postgres -d aerospace -v ON_ERROR_STOP=1 < SQL
 | `GET /ready` | Kubernetes Readiness（仅 DB + Redis） | 200 / 503 |
 | `GET /live` | Kubernetes Liveness（进程存活） | 200 |
 
-### 路由分组（18 组）
+### 路由分组（19 组）
 
 > 路由挂载见 [`backend/src/routes/index.ts`](backend/src/routes/index.ts)。
 
@@ -364,6 +364,7 @@ docker compose exec -T db psql -U postgres -d aerospace -v ON_ERROR_STOP=1 < SQL
 | 💬 支持 | `/support` | 帮助 / 联系 |
 | 👨‍💼 管理后台 | `/admin` | 学员 / 题库 / 考试 / 订单 / 活动 / 新闻 / 产品等管理 |
 | 🎓 学员考试 | `/exam-student` | 学号登录、模拟刷题、正式考试、错题本、排行榜与考试审计 |
+| 🖼️ 文件上传 | `/upload` | 学员头像本地上传（管理员鉴权，jpg/png/gif/webp/bmp/svg，≤5MB） |
 
 ### 常用端点示例
 
@@ -497,7 +498,8 @@ node scripts/testPWA.cjs        # 自动化校验
 - ✅ **文件上传**：文件类型校验、防 CSRF
 - 🚦 **速率限制**：4 档预设（auth=5/15min、general=100/min、api=60/min、strict=10/min）
 - 🛂 **RBAC**：`requireAuth` + `requireAdmin` + `studentOwnership` 三层权限中间件
-- 🔧 **环境隔离**：`getEnvVar` 在生产环境禁止 SECRET/PASSWORD/TOKEN 使用默认值；默认管理员通过 `DEFAULT_ADMIN_PHONE` / `DEFAULT_ADMIN_PASSWORD` 配置
+- 🔒 **越权防护**：学员/订单/支付接口均做归属校验；学员敏感信息默认仅管理员可见，匿名访问不返回任何档案
+- 🔧 **环境隔离**：`getEnvVar` 在生产环境禁止 SECRET/PASSWORD/TOKEN 使用默认值；默认管理员通过 `DEFAULT_ADMIN_PHONE` / `DEFAULT_ADMIN_PASSWORD` 配置；学员考试令牌与管理员令牌使用独立密钥
 
 ---
 
@@ -673,7 +675,7 @@ cd backend  && npm run build
 
 ## 🚢 部署指南
 
-> 详细的部署记录见仓库内的 [`deploy.md`](deploy.md)（综合部署）与 [`deployback.md`](deployback.md)（后端部署）。
+> 详细的部署记录见仓库内的 [`deploy.md`](deploy.md)。
 
 ### 生产环境要点
 
@@ -762,8 +764,7 @@ qifei/
 │   │   └── index.ts              # 启动入口（ensureDefaultAdmin → startServer）
 │   ├── prisma/
 │   │   ├── schema.prisma         # 数据库模型（权威来源）
-│   │   ├── seed.ts               # 种子数据
-│   │   └── prisma.config.ts      # Prisma 配置
+│   │   └── seed.ts               # 种子数据
 │   ├── Dockerfile  package.json  tsconfig.json  eslint.config.js
 │
 ├── frontend/                      # 前端应用（React 19 + Vite 7 + PWA）
@@ -807,7 +808,7 @@ qifei/
 ├── docker-compose.yml            # 服务编排（db / redis / backend / frontend / nginx）
 ├── .env.example                  # 环境变量示例
 ├── CLAUDE.md  AGENTS.md          # AI 助手协作说明
-├── deploy.md  deployback.md      # 部署文档
+├── deploy.md                     # 部署文档
 └── README.md                     # 项目文档（本文件）
 ```
 
@@ -844,6 +845,37 @@ chore:    构建 / 工具链相关
 ---
 
 ## 📝 更新日志
+
+### 2026-07-23 — 安全加固、可靠性修复与学员端完善（代码优化轮）
+
+本轮围绕「考试学员」核心链路做了一次代码审计与加固，并在 Docker 环境中验证通过。
+
+**后端（`backend/`）**
+
+- **鉴权与越权**
+  - `POST /api/v1/students` 系列接口修复 `parentId`/`parent` 与 schema 实际字段（`userId`/`user`）不匹配导致运行时崩溃的问题；匿名访问不再被当作管理员，学员敏感信息（身份证、监护人、家庭住址等）默认不对外暴露，仅管理员可见完整档案，普通用户仅可见自己名下学员。
+  - 支付相关接口 `createPayment` / `getPaymentStatus` 增加订单归属校验，防止跨用户越权支付或查询他人订单状态。
+  - 学员考试令牌使用独立密钥，不再回落到管理员 `JWT_SECRET`，避免两类令牌互通。
+- **注册与短信验证码**：`registerUser` 修复写入非法枚举值 `USER`（应为 `PARENT`）导致注册必失败的 bug；同时真正校验短信验证码，防止用未持有的手机号注册。
+- **考试判分与防作弊**
+  - 超时交卷统一记为 `TIMED_OUT` 且 `passed=false`，避免「超时但全对→通过」的不一致；已结束（含超时）的试卷再次提交返回 409，防止重复判分。
+  - 开考次数校验（`maxAttempts`）与建卷合并进同一事务，避免并发开考绕过次数限制。
+  - 排行榜缓存失效修复（原失效键与缓存键不匹配，导致成绩更新后 5 分钟内仍是旧榜）；移除无效的 `groupBy` 死查询；考试题目「分类数」改为按本场抽到的题目统计。
+- **健壮性**：`GET /exam-student/me` 在学员被删除时返回 404 而非 500；`errorHandler` 不再把真实异常吞成 `200 []`，便于排查；`validate` 中间件支持校验 `params/query`；学员考试 `category_id` 等必填字段补齐；上传静态目录对 SVG 强制下载并加 `nosniff`，降低存储型 XSS 风险；移除 Prisma 5 已弃用的 `$use` 中间件。
+- **学员端令牌刷新接口**：修复 `jwt.sign` 同时携带旧 `exp` 与 `expiresIn` 导致刷新必 401 的潜在 bug（此前前端从未调用，问题被掩盖）。
+
+**前端（`frontend/`，学员答题区）**
+
+- 新增学员令牌**自动刷新拦截器**（并发刷新去重），令牌过期不再静默掉线。
+- 正式考试倒计时改为基于**服务端 `startedAt` 的墙钟时间**，修复后台标签页定时器被节流导致「切走暂停计时」的作弊路径；并将考试与作答**写入 sessionStorage**，刷新页面不再丢失答题。
+- 模拟刷题 / 排行榜 / 考试列表补齐**加载与错误状态**，移除排行榜中残留的调试代码与硬编码题数。
+- 学员答题区**隐藏官网全局导航与背景音乐**，并增加路由守卫（无令牌直接跳登录）；首页背景音乐在答题区不自动播放。
+
+**数据与资源**
+
+- 从原始 DOCX **非破坏性恢复** 12 张题目解析图片（`/uploads/exam-questions/v1.3/image1–12.png`），修复前端解析图片 404；未触碰题库与历史考试数据。
+
+> 仍建议在生产环境跟进（已识别但本轮未改，避免引入更大改动）：公开 ASFC 考试（`/exams/asfc/*`）为按姓名的匿名公开考试，未做身份级次数限制；支付回调签名校验依赖原始请求体，需接入 raw-body 解析；`auth.logout` 的刷新令牌撤销列表与会话绑定。详见 [考试题库管理后台.md](考试题库管理后台.md)。
 
 ### 2026-07-23 — 考试题库与首页体验更新
 

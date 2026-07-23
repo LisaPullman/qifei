@@ -31,6 +31,15 @@ const ASFC_EXAM_INSTRUCTIONS = [
   '每题单独页面，左右滑动可切换',
 ];
 
+const ensureDefaultCategoryId = async () => {
+  const existing = await prisma.exam_categories.findFirst({ where: { name: 'ASFC' } });
+  if (existing) return existing.id;
+  const created = await prisma.exam_categories.create({
+    data: { name: 'ASFC', description: 'ASFC 飞行学员理论考核', is_active: true },
+  });
+  return created.id;
+};
+
 const ensureAsfcExam = async () => {
   const existingExam = await prisma.exam.findFirst({
     where: { title: ASFC_EXAM_TITLE },
@@ -40,6 +49,8 @@ const ensureAsfcExam = async () => {
     return existingExam;
   }
 
+  // Exam.category_id 不可空，必须先取得一个考试分类
+  const category_id = await ensureDefaultCategoryId();
   return prisma.exam.create({
     data: {
       title: ASFC_EXAM_TITLE,
@@ -49,6 +60,7 @@ const ensureAsfcExam = async () => {
       passingScore: 80,
       maxAttempts: 1,
       isActive: true,
+      category_id,
     },
   });
 };

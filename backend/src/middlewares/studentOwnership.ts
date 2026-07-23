@@ -33,14 +33,14 @@ export const requireStudentOwnership = async (
     // Check if the student belongs to the authenticated user
     const student = await prisma.student.findUnique({
       where: { id: studentId },
-      select: { parentId: true }
+      select: { userId: true }
     });
 
     if (!student) {
       throw new HttpError('Student not found', 404);
     }
 
-    if (student.parentId !== userId) {
+    if (student.userId !== userId) {
       throw new HttpError('Access denied: You do not have permission to access this student\'s data', 403);
     }
 
