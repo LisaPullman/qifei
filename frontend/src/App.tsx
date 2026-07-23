@@ -12,6 +12,7 @@ import AircraftShowcase from './components/AircraftShowcase';
 import CompanyIntro from './components/CompanyIntro';
 import CoursePreview from './components/CoursePreview';
 import CTASection from './components/CTASection';
+import OpeningMusic from './components/OpeningMusic';
 
 // Pages
 const About = lazy(() => import('./pages/About'));
@@ -47,6 +48,13 @@ const AdminPilots = lazy(() => import('./pages/AdminPilots'));
 const AdminLogin = lazy(() => import('./pages/AdminLogin'));
 const SearchPage = lazy(() => import('./pages/Search'));
 const NotFound = lazy(() => import('./pages/NotFound'));
+const ExamStudentLogin = lazy(() => import('./pages/ExamStudent/Login'));
+const ExamStudentHome = lazy(() => import('./pages/ExamStudent/Home'));
+const Practice = lazy(() => import('./pages/ExamStudent/Practice'));
+const ExamSession = lazy(() => import('./pages/ExamStudent/ExamSession'));
+const WrongQuestions = lazy(() => import('./pages/ExamStudent/WrongQuestions'));
+const Leaderboard = lazy(() => import('./pages/ExamStudent/Leaderboard'));
+const ExamCenterLogin = lazy(() => import('./pages/ExamCenterLogin'));
 import './styles/global.css';
 
 // 滚动显示动画 hook
@@ -98,6 +106,7 @@ function App() {
         <ToastProvider>
           <Router>
             <div className="min-h-screen site-shell">
+              <OpeningMusic />
               <ScrollToTop />
               <Header />
 
@@ -126,6 +135,7 @@ function App() {
                     <Route path="/learning" element={<LearningCenter />} />
                     <Route path="/games" element={<Games />} />
                     <Route path="/admin-login" element={<AdminLogin />} />
+                    <Route path="/exam-center/login" element={<ExamCenterLogin />} />
                     <Route
                       path="/admin"
                       element={
@@ -135,6 +145,12 @@ function App() {
                       }
                     />
                     <Route path="/admin/pilots" element={<Navigate to="/admin-login" replace />} />
+                    <Route path="/exam-student/login" element={<ExamStudentLogin />} />
+                    <Route path="/exam-student" element={<ExamStudentHome />} />
+                    <Route path="/exam-student/practice" element={<Practice />} />
+                    <Route path="/exam-student/exam" element={<ExamSession />} />
+                    <Route path="/exam-student/wrong-questions" element={<WrongQuestions />} />
+                    <Route path="/exam-student/leaderboard" element={<Leaderboard />} />
                     <Route path="/orders" element={<Orders />} />
                     <Route path="/orders/:id" element={<OrderDetail />} />
                     <Route path="/awards" element={<Awards />} />

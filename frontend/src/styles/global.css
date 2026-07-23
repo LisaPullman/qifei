@@ -735,3 +735,127 @@ textarea {
   -ms-user-select: text;
   user-select: text;
 }
+
+/* Homepage music: kept outside the app layout so page sections cannot clip it. */
+.qifei-music-controller {
+  position: fixed;
+  z-index: 2147483647;
+  display: flex;
+  align-items: center;
+  min-height: 52px;
+  pointer-events: auto;
+}
+
+.qifei-music-panel {
+  display: flex;
+  align-items: center;
+  width: 52px;
+  min-height: 52px;
+  overflow: hidden;
+  border: 1px solid rgba(172, 230, 255, 0.34);
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(7, 27, 45, 0.97), rgba(13, 52, 74, 0.93));
+  box-shadow: 0 12px 34px rgba(1, 12, 22, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(14px);
+  transition: width 220ms ease, border-radius 220ms ease, box-shadow 220ms ease;
+}
+
+.qifei-music-panel.is-open,
+.qifei-music-panel:focus-within {
+  width: 264px;
+  border-radius: 18px;
+  box-shadow: 0 16px 42px rgba(1, 12, 22, 0.55), 0 0 0 4px rgba(80, 209, 255, 0.09);
+}
+
+.qifei-music-primary {
+  position: relative;
+  display: grid;
+  flex: 0 0 40px;
+  width: 40px;
+  height: 40px;
+  margin-left: 5px;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  color: #062133;
+  background: linear-gradient(145deg, #c8f4ff, #55cbea);
+  cursor: pointer;
+  box-shadow: 0 5px 14px rgba(0, 0, 0, 0.23);
+  transition: transform 160ms ease, filter 160ms ease;
+}
+
+.qifei-music-primary:hover { transform: scale(1.06); filter: brightness(1.06); }
+
+.qifei-music-live {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  width: 9px;
+  height: 9px;
+  border: 2px solid #0c3047;
+  border-radius: 50%;
+  background: #61e7a8;
+  box-shadow: 0 0 10px rgba(97, 231, 168, 0.95);
+}
+
+.qifei-music-details {
+  width: 0;
+  min-width: 0;
+  overflow: hidden;
+  opacity: 0;
+  transform: translateX(8px);
+  transition: width 220ms ease, opacity 160ms ease, transform 220ms ease;
+}
+
+.qifei-music-panel.is-open .qifei-music-details,
+.qifei-music-panel:focus-within .qifei-music-details {
+  width: 198px;
+  padding: 0 13px 0 10px;
+  opacity: 1;
+  transform: translateX(0);
+}
+
+.qifei-music-label,
+.qifei-music-volume { display: flex; align-items: center; }
+
+.qifei-music-label {
+  gap: 6px;
+  color: #bdefff;
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  white-space: nowrap;
+}
+
+.qifei-music-label b { margin-left: auto; color: #ffffff; font-variant-numeric: tabular-nums; }
+.qifei-music-volume { gap: 9px; margin-top: 6px; }
+
+.qifei-music-mute {
+  display: grid;
+  width: 23px;
+  height: 23px;
+  padding: 0;
+  place-items: center;
+  border: 0;
+  color: #bdefff;
+  background: transparent;
+  cursor: pointer;
+}
+
+.qifei-music-mute:hover { color: #fff; }
+
+.qifei-music-volume input[type='range'] {
+  width: 100%;
+  height: 4px;
+  margin: 0;
+  accent-color: #7de6ff;
+  cursor: pointer;
+}
+
+@media (max-width: 640px) {
+  .qifei-music-panel.is-open,
+  .qifei-music-panel:focus-within { width: min(252px, calc(100vw - 2.5rem)); }
+  .qifei-music-panel.is-open .qifei-music-details,
+  .qifei-music-panel:focus-within .qifei-music-details { width: calc(100% - 52px); }
+}

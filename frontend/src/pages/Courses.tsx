@@ -151,7 +151,7 @@ const Courses = () => {
               </button>
             ))}
             <button
-              onClick={() => navigate('/exams')}
+              onClick={() => navigate('/exam-center/login')}
               className="flex items-center gap-2 px-6 py-3 rounded-full font-medium transition-all glass-effect text-gray-400 hover:text-white"
             >
               <FileText className="w-5 h-5" />

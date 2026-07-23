@@ -21,6 +21,8 @@ const env = {
   databaseUrl: getEnvVar('DATABASE_URL'),
   jwtSecret: getEnvVar('JWT_SECRET'),
   jwtRefreshSecret: getEnvVar('JWT_REFRESH_SECRET'),
+  examStudentJwtSecret: getEnvVar('EXAM_STUDENT_JWT_SECRET', process.env.JWT_SECRET || 'development-student-secret', true),
+  examStudentJwtRefreshSecret: getEnvVar('EXAM_STUDENT_JWT_REFRESH_SECRET', process.env.JWT_REFRESH_SECRET || 'development-student-refresh-secret', true),
   tokenExpiresIn: getEnvVar('TOKEN_EXPIRES_IN', '1h'),
   refreshTokenExpiresIn: getEnvVar('REFRESH_TOKEN_EXPIRES_IN', '7d'),
   redisUrl: getEnvVar('REDIS_URL', 'redis://localhost:6379'),

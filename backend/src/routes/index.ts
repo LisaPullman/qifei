@@ -17,6 +17,7 @@ import searchRoutes from './v1/search';
 import supportRoutes from './v1/support';
 import examRoutes from './v1/exams';
 import adminRoutes from './v1/admin';
+import examStudentRoutes from './v1/examStudent';
 
 const router = Router();
 
@@ -37,5 +38,6 @@ router.use('/search', searchRoutes);
 router.use('/support', supportRoutes);
 router.use('/exams', examRoutes);
 router.use('/admin', adminRoutes);
+router.use('/exam-student', examStudentRoutes);
 
 export default router;

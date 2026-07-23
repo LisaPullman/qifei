@@ -34,6 +34,7 @@ app.use((req, res, next) => {
 });
 
 app.use(express.json({ limit: '2mb' }));
+app.use('/uploads', express.static('uploads'));
 app.use(requestLogger);
 
 // Enhanced health check endpoint
@@ -91,6 +92,21 @@ app.get('/ready', async (_req, res) => {
 // Liveness probe
 app.get('/live', (_req, res) => {
   res.json({ alive: true });
+});
+
+// Root route — useful when someone hits the API host directly
+app.get('/', (_req, res) => {
+  res.json({
+    name: '起飞航空航天培训平台 API',
+    version: '1.0.0',
+    endpoints: {
+      health: '/health',
+      ready: '/ready',
+      live: '/live',
+      api: '/api/v1',
+      docs: '/api-docs'
+    }
+  });
 });
 
 app.use('/api/v1', apiRoutes);

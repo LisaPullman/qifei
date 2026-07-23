@@ -1,6 +1,6 @@
 services:
   db:
-    image: postgres:16-alpine
+    image: postgres:18-alpine
     container_name: aerospace-db
     environment:
       POSTGRES_DB: aerospace
@@ -9,7 +9,7 @@ services:
     ports:
       - '127.0.0.1:${POSTGRES_PORT:-5432}:5432'
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - postgres_data:/var/lib/postgresql
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U postgres -d aerospace']
       interval: 10s
@@ -46,6 +46,8 @@ services:
       DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:-postgres}@db:5432/aerospace?schema=public&connection_limit=10&pool_timeout=20
       JWT_SECRET: ${JWT_SECRET}
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET}
+      EXAM_STUDENT_JWT_SECRET: ${EXAM_STUDENT_JWT_SECRET:-development-student-secret}
+      EXAM_STUDENT_JWT_REFRESH_SECRET: ${EXAM_STUDENT_JWT_REFRESH_SECRET:-development-student-refresh-secret}
       TOKEN_EXPIRES_IN: ${TOKEN_EXPIRES_IN}
       REFRESH_TOKEN_EXPIRES_IN: ${REFRESH_TOKEN_EXPIRES_IN}
       REDIS_URL: redis://:${REDIS_PASSWORD:-Redis@2026Secure}@redis:6379
@@ -56,6 +58,8 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+    volumes:
+      - ./data/uploads:/app/uploads
     ports:
       - '127.0.0.1:${BACKEND_PORT:-4000}:4000'
     healthcheck:
@@ -70,7 +74,7 @@ services:
   frontend:
     build:
       context: ./frontend
-      dockerfile: Dockerfile
+      dockerfile: Dockerfile.simple
       args:
         VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:4000/api/v1}
     container_name: aerospace-frontend

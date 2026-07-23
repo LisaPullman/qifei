@@ -6,7 +6,7 @@
 ![Node](https://img.shields.io/badge/node-%3E=18.0.0-brightgreen.svg)
 ![React](https://img.shields.io/badge/react-19.2.0-blue.svg)
 ![TypeScript](https://img.shields.io/badge/typescript-5.9.3-blue.svg)
-![PostgreSQL](https://img.shields.io/badge/postgresql-16-blue.svg)
+![PostgreSQL](https://img.shields.io/badge/postgresql-18-blue.svg)
 ![Redis](https://img.shields.io/badge/redis-7-red.svg)
 ![PWA](https://img.shields.io/badge/PWA-supported-success.svg)
 
@@ -48,7 +48,7 @@
 ### 核心价值
 
 - 🎓 **专业培训**：覆盖在线课程、线下训练、训练营与公益小课堂的完整课程体系
-- 📝 **在线考试**：基于官方题库随机抽题的 ASFC 飞行学员理论知识考核与即时评分
+- 📝 **在线考试**：管理员与学员共用考试中心入口；支持模拟刷题、限时正式考试、错题本、排行榜与答题追溯
 - 💰 **电商支持**：周边商城、购物车与订单全流程管理
 - 📱 **PWA 应用**：离线可用、可安装、自动更新
 - 🔒 **安全可靠**：JWT 双令牌、RBAC、速率限制、Helmet 安全头
@@ -73,6 +73,10 @@
 - 自动评分、及格判定（80 分及格）与考试记录
 - 完整的答题明细（ExamResult）与历史追溯
 - 题库管理、难度分级（EASY / MEDIUM / HARD）
+- **考试中心统一入口**：`/exam-center/login`，管理员使用平台账号进入 `/admin`，学员使用学号进入 `/exam-student`
+- **学员答题区**：模拟刷题即时解析、正式考试限时/次数控制、错题答对自动移出、总榜/周榜
+- **题库初始化**：可从航空知识 DOCX 导入题干、A/B/C 选项、答案、解析及解析图片；图片通过 `/uploads` 静态服务访问
+- **审计**：正式考试记录切屏等可疑事件，供管理员追溯
 
 ### 🛒 商城与订单
 - 周边产品展示、购物车、结算流程
@@ -89,6 +93,7 @@
 - 新闻资讯、合作伙伴展示
 - 全局搜索、消息通知（未读计数 / 标记已读）
 - 招聘（Careers）、帮助（Help）、联系我们（Contact）
+- 首页自动播放《起飞！少年机长》背景音乐，并提供右下角悬浮播放/暂停、静音和音量控制；“观看宣传片”播放本地宣传视频
 
 ### 👨‍💼 管理后台
 - 学员、题库、考试、订单、活动、新闻、产品等全量 CRUD
@@ -122,7 +127,7 @@
 └──────┬───────┘                  └─────┬────────┘
        │                                  │
 ┌──────▼────────┐              ┌─────────▼────────┐
-│    Browser    │              │   PostgreSQL 16  │
+│    Browser    │              │   PostgreSQL 18  │
 │   (PWA Cache) │              │   aerospace 数据库 │
 └───────────────┘              └─────────┬────────┘
                                         │
@@ -160,7 +165,7 @@
 | **TypeScript** | ^5.9.3 | 类型安全 |
 | **Express** | ^5.2.1 | Web 框架 |
 | **Prisma** | ^5.22.0 | ORM + 迁移 |
-| **PostgreSQL** | 16 | 主数据库（`postgres:16-alpine`） |
+| **PostgreSQL** | 18 | 主数据库（`postgres:18-alpine`） |
 | **Redis (ioredis)** | 7 / ^5.9.1 | 缓存 / 会话 / 速率限制 |
 | **JSON Web Token** | ^9.0.3 | 认证（Access + Refresh） |
 | **Bcrypt** | ^6.0.0 | 密码哈希 |
@@ -298,7 +303,7 @@ ExamResult {
 
 ### SQL 资源（`SQL/`）
 
-> 当前 Docker 数据库镜像为 **`postgres:16-alpine`**。`SQL/` 下的脚本来源为 PostgreSQL dump，可由 PostgreSQL 16 的 `psql -v ON_ERROR_STOP=1` 正常导入。
+> 当前 Docker 数据库镜像为 **`postgres:18-alpine`**。`SQL/` 下的脚本来源为 PostgreSQL dump，可由 PostgreSQL 18 的 `psql -v ON_ERROR_STOP=1` 正常导入。
 
 | 文件 | 用途 |
 |------|------|
@@ -335,7 +340,7 @@ docker compose exec -T db psql -U postgres -d aerospace -v ON_ERROR_STOP=1 < SQL
 | `GET /ready` | Kubernetes Readiness（仅 DB + Redis） | 200 / 503 |
 | `GET /live` | Kubernetes Liveness（进程存活） | 200 |
 
-### 路由分组（17 组）
+### 路由分组（18 组）
 
 > 路由挂载见 [`backend/src/routes/index.ts`](backend/src/routes/index.ts)。
 
@@ -358,6 +363,7 @@ docker compose exec -T db psql -U postgres -d aerospace -v ON_ERROR_STOP=1 < SQL
 | 🔍 搜索 | `/search` | 全局搜索 |
 | 💬 支持 | `/support` | 帮助 / 联系 |
 | 👨‍💼 管理后台 | `/admin` | 学员 / 题库 / 考试 / 订单 / 活动 / 新闻 / 产品等管理 |
+| 🎓 学员考试 | `/exam-student` | 学号登录、模拟刷题、正式考试、错题本、排行榜与考试审计 |
 
 ### 常用端点示例
 
@@ -385,6 +391,15 @@ GET    /students/:id/training   # 培训记录
 GET    /admin/students          # 学员管理
 GET    /admin/exam-questions    # 题库管理
 GET    /admin/orders            # 订单管理
+
+# 学员考试（学员 JWT）
+POST   /exam-student/auth/login # 学号 + 密码登录
+GET    /exam-student/me         # 学员与学习统计
+POST   /exam-student/practice/start
+POST   /exam-student/practice/submit
+GET    /exam-student/exams
+POST   /exam-student/exams/:id/start
+POST   /exam-student/exams/attempts/:id/submit
 ```
 
 ### 错误响应统一格式
@@ -521,7 +536,9 @@ docker compose exec backend npx prisma generate
 #   后端 API:   http://localhost:4000/api/v1
 #   API 文档:   http://localhost:4000/api-docs
 #   管理后台:   http://localhost:8080/admin-login
-#     默认账号: DEFAULT_ADMIN_PHONE / DEFAULT_ADMIN_PASSWORD
+#   考试中心:   http://localhost:8080/exam-center/login
+#     本地初始化账号：管理员 admin / admin；学员 stu01 / stu01
+#     生产环境请通过环境变量或管理端设置强密码，勿使用上述示例凭证。
 ```
 
 > 如需启用 Nginx 反向代理（80/443/3000 端口），附加 `--profile with-nginx`：
@@ -593,6 +610,19 @@ cd frontend
 npm install
 npm run dev                      # http://localhost:3000（由 vite.config.ts 配置）
 ```
+
+### 初始化航空知识题库（本地验收）
+
+题库导入脚本会读取 DOCX 中的题目、答案、解析和图片。首次初始化或明确要以新题库覆盖旧数据时，可执行：
+
+```bash
+cd backend
+DATABASE_URL='postgresql://postgres:postgres@localhost:5432/aerospace?schema=public' \
+  npm run import:question-bank -- \
+  '../docs/按等级内容分类的航空知识题库V1.3有答疑184.docx' --replace
+```
+
+`--replace` 会删除题库相关历史数据（含考试结果、尝试、错题与审计记录）后再导入。解析图片写入 `backend/uploads/exam-questions/v1.3/`；Docker 以 `./data/uploads:/app/uploads` 持久化该目录。详细说明见 [考试题库管理后台.md](考试题库管理后台.md)。
 
 ---
 
@@ -716,7 +746,7 @@ qifei/
 │   │   │                         #   requireAdmin / role / errorHandler
 │   │   │                         #   requestLogger / studentOwnership
 │   │   ├── routes/
-│   │   │   ├── index.ts          # 路由聚合（17 个分组）
+│   │   │   ├── index.ts          # 路由聚合（含 exam-student 学员考试分组）
 │   │   │   └── v1/               # auth students courses exams orders products cart
 │   │   │                         #   awards notifications news activities partners
 │   │   │                         #   science competitions search support admin
@@ -743,7 +773,7 @@ qifei/
 │   │   │                         #   Competitions / Activities / Awards /
 │   │   │                         #   Partners / Careers / Games / Help / Contact /
 │   │   │                         #   Search / Qifeibao / LearningCenter ...）
-│   │   ├── components/           # 可复用组件（Header / Footer / Hero / Quiz
+│   │   ├── components/           # 可复用组件（Header / Footer / Hero / OpeningMusic / Quiz
 │   │   │                         #   Interface / OptimizedImage / ErrorBoundary
 │   │   │                         #   PageTransition / VideoPlayer 等 30+）
 │   │   ├── services/             # api.ts（Axios + 401 自动刷新 + 重试）
@@ -757,7 +787,7 @@ qifei/
 │   │   ├── styles/               # global.css
 │   │   ├── App.tsx  main.tsx  registerSW.ts
 │   ├── public/                   # LOGO / PWA 图标 / robots.txt / sitemap.xml
-│   │                             #   / pic（吉祥物菲菲 / 奇奇）
+│   │                             #   / pic、/music、/videos（品牌与首页媒体）
 │   ├── scripts/                  # generateIcons.cjs / testPWA.cjs /
 │   │                             #   pwaTestReport.cjs / pwaManualTest.html
 │   ├── vite.config.ts            # Vite + VitePWA 配置
@@ -814,6 +844,14 @@ chore:    构建 / 工具链相关
 ---
 
 ## 📝 更新日志
+
+### 2026-07-23 — 考试题库与首页体验更新
+
+- 新增考试中心统一登录页：管理员和学员从 `/exam-center/login` 分流进入对应系统。
+- 新增学员答题区：模拟刷题、正式考试、错题本、排行榜和切屏审计。
+- 导入《按等级内容分类的航空知识题库 V1.3 有答疑》：173 道可识别单选题、8 个分类与 12 张解析图片。
+- Docker 数据库镜像统一为 `postgres:18-alpine`；前端容器 API 代理保留 `/api/v1` 前缀。
+- 首页新增背景音乐悬浮控制器与本地宣传片播放；首页顶部精简通知、搜索、登录、注册入口。
 
 ### v1.0.0
 

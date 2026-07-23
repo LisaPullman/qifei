@@ -1,5 +1,3 @@
-// schema.prisma
-
 generator client {
   provider = "prisma-client-js"
 }
@@ -9,6 +7,601 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+model User {
+  id                        Int                         @id @default(autoincrement())
+  phone                     String                      @unique
+  email                     String?                     @unique
+  passwordHash              String                      @map("password_hash")
+  name                      String
+  role                      UserRole                    @default(PARENT)
+  isActive                  Boolean                     @default(true) @map("is_active")
+  createdAt                 DateTime                    @default(now()) @map("created_at")
+  updatedAt                 DateTime                    @updatedAt @map("updated_at")
+  activity_registrations    activity_registrations[]
+  cart_items                cart_items[]
+  competition_registrations competition_registrations[]
+  notifications             notifications[]
+  orders                    orders[]
+  students                  Student[]
+  support_messages          support_messages[]
+
+  @@map("users")
+}
+
+model Student {
+  id                        Int                         @id @default(autoincrement())
+  userId                    Int?                        @map("parent_id")
+  name                      String
+  birthDate                 DateTime                    @map("birth_date")
+  school                    String?
+  gradeLevel                Int?                        @map("grade_level")
+  photoUrl                  String?                     @map("photo_url")
+  homeAddress               String?                     @map("home_address")
+  guardianName              String?                     @map("guardian_name")
+  guardianEmployer          String?                     @map("guardian_employer")
+  guardianJobTitle          String?                     @map("guardian_job_title")
+  guardianPhone             String?                     @map("guardian_phone")
+  idNumber                  String?                     @map("id_number")
+  createdAt                 DateTime                    @default(now()) @map("created_at")
+  updatedAt                 DateTime                    @updatedAt @map("updated_at")
+  studentNo                 String?                     @unique @map("student_no")
+  passwordHash              String?                     @map("password_hash")
+  isPublicPhoto             Boolean                     @default(false) @map("is_public_photo")
+  attendances               attendances[]
+  badges                    badges[]
+  certificates              certificates[]
+  challenge_progress        challenge_progress[]
+  competition_registrations competition_registrations[]
+  enrollments               enrollments[]
+  attempts                  ExamAttempt[]
+  exam_sessions             exam_sessions[]
+  suspiciousEvents          ExamSuspiciousEvent[]
+  grades                    grades[]
+  star_pilot_profiles       star_pilot_profiles?
+  user                      User?                       @relation(fields: [userId], references: [id])
+  training_records          training_records[]
+  wrongQuestions            WrongQuestion[]
+
+  @@map("students")
+}
+
+model ExamQuestion {
+  id                  Int                  @id @default(autoincrement())
+  questionText        String               @map("question_text")
+  optionA             String               @map("option_a")
+  optionB             String               @map("option_b")
+  optionC             String               @map("option_c")
+  correctOption       String               @map("correct_option") @db.Char(1)
+  category_id         Int?
+  difficulty          QuestionDifficulty   @default(MEDIUM)
+  points              Int                  @default(10)
+  explanation         String?
+  isActive            Boolean              @default(true) @map("is_active")
+  createdAt           DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime             @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  question_categories question_categories? @relation(fields: [category_id], references: [id], onUpdate: NoAction)
+  results             ExamResult[]
+  wrongQuestions     WrongQuestion[]
+
+  @@index([isActive])
+  @@index([category_id])
+  @@map("exam_questions")
+}
+
+model Exam {
+  id              Int             @id @default(autoincrement())
+  title           String
+  description     String?
+  category_id     Int
+  totalQuestions  Int             @map("total_questions")
+  durationMinutes Int             @map("duration_minutes")
+  passingScore    Int             @map("passing_score")
+  maxAttempts     Int             @default(1) @map("max_attempts")
+  isActive        Boolean         @default(true) @map("is_active")
+  startDate       DateTime?       @map("start_date") @db.Timestamptz(6)
+  endDate         DateTime?       @map("end_date") @db.Timestamptz(6)
+  createdAt       DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  attempts        ExamAttempt[]
+  exam_sessions   exam_sessions[]
+  exam_categories exam_categories @relation(fields: [category_id], references: [id], onUpdate: NoAction)
+
+  @@index([category_id])
+  @@index([isActive])
+  @@map("exams")
+}
+
+model ExamAttempt {
+  id                     Int                      @id @default(autoincrement())
+  studentId              Int?                     @map("student_id")
+  examId                 Int?                     @map("exam_id")
+  studentName            String                   @map("student_name")
+  startedAt              DateTime                 @default(now()) @map("started_at") @db.Timestamptz(6)
+  submittedAt            DateTime?                @map("submitted_at") @db.Timestamptz(6)
+  score                  Int?
+  totalScore             Int?                     @map("total_score")
+  passed                 Boolean?
+  questionIds            Json                     @map("question_ids")
+  answers                Json?
+  durationSeconds        Int?                     @map("duration_seconds")
+  status                 ExamAttemptStatus        @default(IN_PROGRESS)
+  exam                   Exam?                    @relation(fields: [examId], references: [id], onUpdate: NoAction)
+  student                Student?                 @relation(fields: [studentId], references: [id], onUpdate: NoAction)
+  results                ExamResult[]
+  suspiciousEvents        ExamSuspiciousEvent[]
+
+  @@index([studentId])
+  @@index([examId])
+  @@map("exam_attempts")
+}
+
+model ExamResult {
+  id             Int          @id @default(autoincrement())
+  attemptId      Int          @map("attempt_id")
+  questionId     Int          @map("question_id")
+  selectedOption String?      @map("selected_option")
+  isCorrect      Boolean      @map("is_correct")
+  pointsEarned   Int          @default(0) @map("points_earned")
+  timeSpent      Int?         @map("time_spent")
+  attempt        ExamAttempt  @relation(fields: [attemptId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  question       ExamQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([attemptId, questionId])
+  @@map("exam_results")
+}
+
+model activities {
+  id                     Int                      @id @default(autoincrement())
+  title                  String
+  description            String
+  start_time             DateTime
+  end_time               DateTime
+  location               String
+  max_participants       Int
+  current_participants   Int                      @default(0)
+  fee                    Decimal                  @db.Decimal(10, 2)
+  status                 ActivityStatus           @default(UPCOMING)
+  created_at             DateTime                 @default(now())
+  updated_at             DateTime
+  activity_registrations activity_registrations[]
+}
+
+model activity_registrations {
+  id            Int                @id @default(autoincrement())
+  activity_id   Int
+  user_id       Int
+  status        RegistrationStatus @default(REGISTERED)
+  registered_at DateTime
+  created_at    DateTime           @default(now())
+  activities    activities         @relation(fields: [activity_id], references: [id])
+  users         User               @relation(fields: [user_id], references: [id])
+
+  @@unique([activity_id, user_id])
+}
+
+model attendances {
+  id              Int              @id @default(autoincrement())
+  student_id      Int
+  schedule_id     Int
+  attendance_date DateTime
+  status          AttendanceStatus
+  notes           String?
+  created_at      DateTime         @default(now())
+  schedules       schedules        @relation(fields: [schedule_id], references: [id])
+  students        Student          @relation(fields: [student_id], references: [id])
+}
+
+model badges {
+  id          Int      @id @default(autoincrement())
+  student_id  Int
+  badge_name  String
+  description String
+  icon_url    String
+  earned_date DateTime
+  created_at  DateTime @default(now())
+  students    Student  @relation(fields: [student_id], references: [id])
+}
+
+model cart_items {
+  id         Int      @id @default(autoincrement())
+  user_id    Int
+  product_id Int
+  quantity   Int
+  created_at DateTime @default(now())
+  updated_at DateTime
+  products   products @relation(fields: [product_id], references: [id])
+  users      User     @relation(fields: [user_id], references: [id])
+
+  @@unique([user_id, product_id])
+}
+
+model certificates {
+  id                 Int      @id @default(autoincrement())
+  student_id         Int
+  certificate_number String   @unique
+  title              String
+  description        String
+  image_url          String
+  issued_date        DateTime
+  created_at         DateTime @default(now())
+  students           Student  @relation(fields: [student_id], references: [id])
+}
+
+model challenge_progress {
+  id           Int        @id @default(autoincrement())
+  student_id   Int
+  challenge_id Int
+  score        Int
+  is_completed Boolean    @default(false)
+  completed_at DateTime?
+  created_at   DateTime   @default(now())
+  challenges   challenges @relation(fields: [challenge_id], references: [id])
+  students     Student    @relation(fields: [student_id], references: [id])
+
+  @@unique([student_id, challenge_id])
+}
+
+model challenges {
+  id                 Int                  @id @default(autoincrement())
+  title              String
+  description        String
+  difficulty         ChallengeDifficulty
+  order_index        Int
+  questions          Json
+  passing_score      Int
+  created_at         DateTime             @default(now())
+  updated_at         DateTime
+  challenge_progress challenge_progress[]
+
+  @@index([difficulty, order_index])
+  @@index([order_index])
+}
+
+model competition_registrations {
+  id             Int                @id @default(autoincrement())
+  competition_id Int
+  student_id     Int
+  user_id        Int
+  status         RegistrationStatus @default(REGISTERED)
+  rank           Int?
+  score          Int?
+  registered_at  DateTime
+  created_at     DateTime           @default(now())
+  competitions   competitions       @relation(fields: [competition_id], references: [id])
+  students       Student            @relation(fields: [student_id], references: [id])
+  users          User               @relation(fields: [user_id], references: [id])
+
+  @@unique([competition_id, student_id])
+}
+
+model competitions {
+  id                        Int                         @id @default(autoincrement())
+  title                     String
+  description               String
+  start_date                DateTime
+  end_date                  DateTime
+  location                  String
+  registration_fee          Decimal                     @db.Decimal(10, 2)
+  status                    CompetitionStatus           @default(UPCOMING)
+  created_at                DateTime                    @default(now())
+  updated_at                DateTime
+  competition_registrations competition_registrations[]
+}
+
+model courses {
+  id               Int                @id @default(autoincrement())
+  title            String
+  description      String
+  type             CourseType
+  price            Decimal            @db.Decimal(10, 2)
+  duration_hours   Int
+  instructor       String
+  syllabus         String?
+  cover_image      String?
+  is_active        Boolean            @default(true)
+  created_at       DateTime           @default(now())
+  updated_at       DateTime
+  enrollments      enrollments[]
+  grades           grades[]
+  order_items      order_items[]
+  schedules        schedules[]
+  training_records training_records[]
+
+  @@index([is_active])
+  @@index([type])
+}
+
+model enrollments {
+  id                  Int              @id @default(autoincrement())
+  student_id          Int
+  course_id           Int
+  enrolled_at         DateTime
+  status              EnrollmentStatus @default(ACTIVE)
+  progress_percentage Int              @default(0)
+  created_at          DateTime         @default(now())
+  updated_at          DateTime
+  courses             courses          @relation(fields: [course_id], references: [id])
+  students            Student          @relation(fields: [student_id], references: [id])
+
+  @@unique([student_id, course_id])
+}
+
+model exam_categories {
+  id          Int      @id @default(autoincrement())
+  name        String   @unique
+  description String?
+  is_active   Boolean  @default(true)
+  created_at  DateTime @default(now()) @db.Timestamptz(6)
+  updated_at  DateTime @default(now()) @db.Timestamptz(6)
+  exams       Exam[]
+
+  @@index([is_active])
+}
+
+model exam_sessions {
+  id           Int               @id @default(autoincrement())
+  exam_id      Int
+  student_id   Int
+  scheduled_at DateTime          @db.Timestamptz(6)
+  started_at   DateTime?         @db.Timestamptz(6)
+  completed_at DateTime?         @db.Timestamptz(6)
+  status       ExamSessionStatus @default(SCHEDULED)
+  room         String?
+  supervisor   String?
+  notes        String?
+  created_at   DateTime          @default(now()) @db.Timestamptz(6)
+  updated_at   DateTime          @default(now()) @db.Timestamptz(6)
+  exams        Exam              @relation(fields: [exam_id], references: [id], onUpdate: NoAction)
+  students     Student           @relation(fields: [student_id], references: [id], onUpdate: NoAction)
+
+  @@unique([exam_id, student_id, scheduled_at])
+  @@index([exam_id])
+  @@index([scheduled_at])
+  @@index([student_id])
+}
+
+model grades {
+  id          Int      @id @default(autoincrement())
+  student_id  Int
+  course_id   Int
+  exam_name   String
+  score       Int
+  total_score Int
+  exam_date   DateTime
+  comments    String?
+  created_at  DateTime @default(now())
+  courses     courses  @relation(fields: [course_id], references: [id])
+  students    Student  @relation(fields: [student_id], references: [id])
+}
+
+model news {
+  id           Int       @id @default(autoincrement())
+  title        String
+  content      String
+  cover_image  String?
+  author       String
+  view_count   Int       @default(0)
+  is_published Boolean   @default(false)
+  published_at DateTime?
+  created_at   DateTime  @default(now())
+  updated_at   DateTime
+
+  @@index([is_published])
+  @@index([published_at])
+}
+
+model notifications {
+  id         Int              @id @default(autoincrement())
+  user_id    Int
+  title      String
+  content    String
+  type       NotificationType
+  is_read    Boolean          @default(false)
+  read_at    DateTime?
+  created_at DateTime         @default(now())
+  users      User             @relation(fields: [user_id], references: [id])
+}
+
+model order_items {
+  id         Int       @id @default(autoincrement())
+  order_id   Int
+  product_id Int?
+  course_id  Int?
+  quantity   Int
+  unit_price Decimal   @db.Decimal(10, 2)
+  subtotal   Decimal   @db.Decimal(10, 2)
+  createdAt  DateTime  @default(now())
+  courses    courses?  @relation(fields: [course_id], references: [id])
+  orders     orders    @relation(fields: [order_id], references: [id])
+  products   products? @relation(fields: [product_id], references: [id])
+}
+
+model orders {
+  id               Int           @id @default(autoincrement())
+  user_id          Int
+  order_number     String        @unique
+  type             OrderType
+  total_amount     Decimal       @db.Decimal(10, 2)
+  status           OrderStatus   @default(PENDING)
+  shipping_address String?
+  contact_phone    String
+  created_at       DateTime      @default(now())
+  updated_at       DateTime
+  order_items      order_items[]
+  users            User          @relation(fields: [user_id], references: [id])
+  payments         payments?
+}
+
+model partner_applications {
+  id                Int                      @id @default(autoincrement())
+  organization_name String
+  contact_name      String
+  contact_phone     String
+  contact_email     String
+  description       String
+  status            PartnerApplicationStatus @default(PENDING)
+  admin_notes       String?
+  created_at        DateTime                 @default(now())
+  updated_at        DateTime
+}
+
+model payments {
+  id             Int           @id @default(autoincrement())
+  order_id       Int           @unique
+  transaction_id String        @unique
+  payment_method PaymentMethod
+  amount         Decimal       @db.Decimal(10, 2)
+  status         PaymentStatus @default(PENDING)
+  paid_at        DateTime?
+  createdAt      DateTime      @default(now())
+  orders         orders        @relation(fields: [order_id], references: [id])
+}
+
+model products {
+  id             Int           @id @default(autoincrement())
+  name           String
+  description    String
+  price          Decimal       @db.Decimal(10, 2)
+  stock          Int
+  category       String
+  images         Json
+  specifications Json?
+  is_active      Boolean       @default(true)
+  created_at     DateTime      @default(now())
+  updated_at     DateTime
+  cart_items     cart_items[]
+  order_items    order_items[]
+
+  @@index([category])
+  @@index([is_active, category])
+}
+
+model question_categories {
+  id                        Int                   @id @default(autoincrement())
+  name                      String                @unique
+  description               String?
+  parent_id                 Int?
+  is_active                 Boolean               @default(true)
+  created_at                DateTime              @default(now()) @db.Timestamptz(6)
+  updated_at                DateTime              @default(now()) @db.Timestamptz(6)
+  exam_questions            ExamQuestion[]
+  question_categories       question_categories?  @relation("question_categoriesToquestion_categories", fields: [parent_id], references: [id], onUpdate: NoAction)
+  other_question_categories question_categories[] @relation("question_categoriesToquestion_categories")
+
+  @@index([is_active])
+  @@index([parent_id])
+}
+
+model schedules {
+  id          Int           @id @default(autoincrement())
+  course_id   Int
+  start_time  DateTime
+  end_time    DateTime
+  location    String
+  instructor  String
+  created_at  DateTime      @default(now())
+  attendances attendances[]
+  courses     courses       @relation(fields: [course_id], references: [id])
+}
+
+model science_contents {
+  id           Int             @id @default(autoincrement())
+  title        String
+  content      String
+  category     ScienceCategory
+  cover_image  String?
+  view_count   Int             @default(0)
+  is_published Boolean         @default(false)
+  published_at DateTime?
+  created_at   DateTime        @default(now())
+  updated_at   DateTime
+
+  @@index([category, is_published])
+  @@index([is_published])
+  @@index([published_at])
+}
+
+model star_pilot_profiles {
+  id                 Int                       @id @default(autoincrement())
+  student_id         Int                       @unique
+  gender             Gender
+  enrollment_date    DateTime
+  current_school     String
+  grade_level        String?
+  class_name         String?
+  guardian_name      String
+  guardian_relation  String
+  guardian_employer  String?
+  guardian_job_title String?
+  guardian_status    GuardianEmploymentStatus?
+  guardian_phone     String
+  guardian_wechat    String?
+  guardian_email     String?
+  training_courses   Json
+  certificates       Json?
+  flight_hours       Decimal                   @default(0) @db.Decimal(6, 1)
+  honors             Json?
+  status             PilotTrainingStatus       @default(ACTIVE)
+  avatar_url         String?
+  notes              String?
+  created_at         DateTime                  @default(now())
+  updated_at         DateTime
+  students           Student                   @relation(fields: [student_id], references: [id])
+
+  @@index([status])
+}
+
+model support_messages {
+  id           Int      @id @default(autoincrement())
+  user_id      Int
+  message      String
+  is_from_user Boolean  @default(true)
+  created_at   DateTime @default(now())
+  users        User     @relation(fields: [user_id], references: [id])
+}
+
+model training_records {
+  id            Int      @id @default(autoincrement())
+  student_id    Int
+  course_id     Int
+  training_date DateTime
+  content       String
+  feedback      String?
+  score         Int?
+  created_at    DateTime @default(now())
+  courses       courses  @relation(fields: [course_id], references: [id])
+  students      Student  @relation(fields: [student_id], references: [id])
+}
+
+model ExamSuspiciousEvent {
+  id            Int         @id @default(autoincrement())
+  attemptId     Int         @map("attempt_id")
+  studentId     Int         @map("student_id")
+  eventType     String      @map("event_type")
+  payload       Json?
+  occurredAt    DateTime    @default(now()) @map("occurred_at") @db.Timestamptz(6)
+  attempt       ExamAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  student       Student     @relation(fields: [studentId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([attemptId], map: "exam_suspicious_events_attempt_idx")
+  @@index([studentId, occurredAt], map: "exam_suspicious_events_student_occurred_idx")
+  @@map("exam_suspicious_events")
+}
+
+model WrongQuestion {
+  id             Int          @id @default(autoincrement())
+  studentId      Int          @map("student_id")
+  questionId     Int          @map("question_id")
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  removedAt      DateTime?    @map("removed_at") @db.Timestamptz(6)
+  question       ExamQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  student        Student      @relation(fields: [studentId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([createdAt], map: "wrong_questions_created_idx")
+  @@index([studentId, removedAt], map: "wrong_questions_student_removed_idx")
+  @@map("wrong_questions")
+}
+
 enum QuestionDifficulty {
   EASY
   MEDIUM
@@ -16,8 +609,8 @@ enum QuestionDifficulty {
 }
 
 enum UserRole {
+  PARENT
   ADMIN
-  USER
 }
 
 enum ExamAttemptStatus {
@@ -27,133 +620,123 @@ enum ExamAttemptStatus {
   TIMED_OUT
 }
 
-model User {
-  id           Int       @id @default(autoincrement())
-  phone        String    @unique
-  passwordHash String    @map("password_hash")
-  name         String
-  email        String?   @unique
-  role         UserRole  @default(USER)
-  isActive     Boolean   @default(true) @map("is_active")
-  createdAt    DateTime  @default(now()) @map("created_at")
-  updatedAt    DateTime  @updatedAt @map("updated_at")
-
-  students     Student[]
-
-  @@index([phone])
-  @@index([role])
-  @@map("users")
+enum ActivityStatus {
+  UPCOMING
+  ONGOING
+  COMPLETED
+  CANCELLED
 }
 
-model Student {
-  id                Int      @id @default(autoincrement())
-  userId            Int?     @map("user_id")
-  name              String
-  birthDate         DateTime @map("birth_date")
-  school            String?
-  gradeLevel        Int?     @map("grade_level")
-  photoUrl          String?  @map("photo_url")
-  homeAddress       String?  @db.Text @map("home_address")
-  guardianName      String?  @map("guardian_name")
-  guardianEmployer  String?  @map("guardian_employer")
-  guardianJobTitle  String?  @map("guardian_job_title")
-  guardianPhone     String?  @map("guardian_phone")
-  idNumber          String?  @map("id_number")
-  createdAt         DateTime @default(now()) @map("created_at")
-  updatedAt         DateTime @updatedAt @map("updated_at")
-
-  attempts          ExamAttempt[]
-  user              User?     @relation(fields: [userId], references: [id])
-
-  @@index([userId])
-  @@index([createdAt])
-  @@map("students")
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  LATE
+  EXCUSED
 }
 
-model ExamQuestion {
-  id            Int                @id @default(autoincrement())
-  questionText  String             @db.Text @map("question_text")
-  optionA       String             @db.Text @map("option_a")
-  optionB       String             @db.Text @map("option_b")
-  optionC       String             @db.Text @map("option_c")
-  correctOption String             @db.Char(1) @map("correct_option")
-  difficulty    QuestionDifficulty @default(MEDIUM)
-  points        Int                @default(10)
-  explanation   String?            @db.Text
-  isActive      Boolean            @default(true) @map("is_active")
-  createdAt     DateTime           @default(now()) @map("created_at")
-  updatedAt     DateTime           @updatedAt @map("updated_at")
-
-  results       ExamResult[]
-
-  @@index([isActive])
-  @@index([difficulty])
-  @@map("exam_questions")
+enum ChallengeDifficulty {
+  EASY
+  MEDIUM
+  HARD
 }
 
-model Exam {
-  id              Int          @id @default(autoincrement())
-  title           String
-  description     String?      @db.Text
-  totalQuestions  Int          @map("total_questions")
-  durationMinutes Int          @map("duration_minutes")
-  passingScore    Int          @map("passing_score")
-  maxAttempts     Int          @default(1) @map("max_attempts")
-  isActive        Boolean      @default(true) @map("is_active")
-  startDate       DateTime?    @map("start_date")
-  endDate         DateTime?    @map("end_date")
-  createdAt       DateTime     @default(now()) @map("created_at")
-  updatedAt       DateTime     @updatedAt @map("updated_at")
-
-  attempts        ExamAttempt[]
-
-  @@map("exams")
+enum CompetitionStatus {
+  UPCOMING
+  ONGOING
+  COMPLETED
+  CANCELLED
 }
 
-model ExamAttempt {
-  id              Int               @id @default(autoincrement())
-  studentId       Int?              @map("student_id")
-  examId          Int?              @map("exam_id")
-  studentName     String            @map("student_name")
-  startedAt       DateTime          @default(now()) @map("started_at")
-  submittedAt     DateTime?         @map("submitted_at")
-  score           Int?
-  totalScore      Int?              @map("total_score")
-  passed          Boolean?
-  questionIds     Json              @map("question_ids")
-  answers         Json?
-  durationSeconds Int?              @map("duration_seconds")
-  status          ExamAttemptStatus @default(IN_PROGRESS)
-
-  student         Student?          @relation(fields: [studentId], references: [id])
-  exam            Exam?             @relation(fields: [examId], references: [id])
-  results         ExamResult[]
-
-  @@index([studentId])
-  @@index([examId])
-  @@index([status])
-  @@index([submittedAt])
-  @@index([studentId, examId])
-  @@index([status, submittedAt])
-  @@map("exam_attempts")
+enum CourseType {
+  ONLINE
+  OFFLINE
+  BOOTCAMP
 }
 
-model ExamResult {
-  id             Int         @id @default(autoincrement())
-  attemptId      Int         @map("attempt_id")
-  questionId     Int         @map("question_id")
-  selectedOption String?     @map("selected_option")
-  isCorrect      Boolean     @map("is_correct")
-  pointsEarned   Int         @default(0) @map("points_earned")
-  timeSpent      Int?        @map("time_spent")
+enum EnrollmentStatus {
+  ACTIVE
+  COMPLETED
+  DROPPED
+}
 
-  attempt        ExamAttempt @relation(fields: [attemptId], references: [id])
-  question       ExamQuestion @relation(fields: [questionId], references: [id])
+enum ExamSessionStatus {
+  SCHEDULED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+}
 
-  @@unique([attemptId, questionId])
-  @@index([attemptId])
-  @@index([questionId])
-  @@index([isCorrect])
-  @@index([attemptId, isCorrect])
-  @@map("exam_results")
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+}
+
+enum GuardianEmploymentStatus {
+  EMPLOYED
+  SELF_EMPLOYED
+  STUDENT
+  UNEMPLOYED
+  RETIRED
+}
+
+enum NotificationType {
+  SYSTEM
+  ORDER
+  COURSE
+  ACTIVITY
+  COMPETITION
+}
+
+enum OrderStatus {
+  PENDING
+  PAID
+  CANCELLED
+  COMPLETED
+  REFUNDED
+}
+
+enum OrderType {
+  COURSE
+  PRODUCT
+  ACTIVITY
+  COMPETITION
+}
+
+enum PartnerApplicationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum PaymentMethod {
+  WECHAT
+  ALIPAY
+  BANK_CARD
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCESS
+  FAILED
+  REFUNDED
+}
+
+enum PilotTrainingStatus {
+  ACTIVE
+  GRADUATED
+  SUSPENDED
+}
+
+enum RegistrationStatus {
+  REGISTERED
+  CONFIRMED
+  CANCELLED
+}
+
+enum ScienceCategory {
+  DEFENSE
+  AEROSPACE
+  CHALLENGE
 }

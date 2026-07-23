@@ -47,8 +47,12 @@ export default defineConfig({
         ]
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2,woff,ttf,eot}'],
+        // Do not precache HTML navigation responses. A cached index.html can keep a
+        // deployed React bundle invisible to users until the next SW update cycle.
+        // Nginx already supplies the SPA fallback, while static assets stay offline-ready.
+        globPatterns: ['**/*.{js,css,ico,png,svg,woff2,woff,ttf,eot}'],
         globIgnores: ['**/node_modules/**', '**/dist/**'],
+        navigateFallback: null,
         maximumFileSizeToCacheInBytes: 10 * 1024 * 1024, // 10MB
         runtimeCaching: [
           {

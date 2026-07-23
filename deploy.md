@@ -74,11 +74,11 @@ ssh ubuntu@1.117.58.243 "echo ok"
 |--------|------|----------|------|
 | aerospace-frontend | qifei-frontend (built) | `127.0.0.1:8080` | qifei |
 | aerospace-backend | qifei-backend (built) | `127.0.0.1:4000` | qifei |
-| aerospace-db | postgres:16-alpine | `127.0.0.1:5432` | qifei |
+| aerospace-db | postgres:18-alpine | `127.0.0.1:5432` | qifei |
 | aerospace-redis | redis:7-alpine | `127.0.0.1:6379` | qifei |
 | aire-frontend | aire-frontend (built) | `127.0.0.1:8082` | airE |
 | aire-backend | aire-backend (built) | `127.0.0.1:3001` | airE |
-| aire-postgres | postgres:16-alpine | `127.0.0.1:5433` | airE |
+| aire-postgres | postgres:18-alpine | `127.0.0.1:5433` | airE |
 
 > 无 `aerospace-nginx` 容器。Nginx 运行在宿主机上，通过 `127.0.0.1` 端口反代各容器。
 
@@ -356,15 +356,15 @@ ENVEOF"
 
 ### 3) 确认 PostgreSQL 版本一致
 
-检查 docker-compose.yml 中 postgres 镜像版本是否与现有数据卷兼容（当前为 `postgres:16-alpine`）：
+检查 docker-compose.yml 中 postgres 镜像版本是否为 `postgres:18-alpine`。已有 PostgreSQL 16/17 数据卷必须先完成逻辑备份与恢复，不能直接挂载到 PostgreSQL 18：
 
 ```bash
 ssh_prod $HOST "grep 'image: postgres' /home/ubuntu/qifei/docker-compose.yml"
 ```
 
-若版本不一致（如本地改为 17 而服务器数据卷是 16），需改回：
+若版本不一致，统一改为 PostgreSQL 18，并在首次启动前完成迁移：
 ```bash
-ssh_prod $HOST "sed -i 's/postgres:17-alpine/postgres:16-alpine/g' /home/ubuntu/qifei/docker-compose.yml"
+ssh_prod $HOST "sed -i -E 's/postgres:(16|17)-alpine/postgres:18-alpine/g' /home/ubuntu/qifei/docker-compose.yml"
 ```
 
 ### 4) 重建并重启容器
@@ -420,7 +420,7 @@ curl -sf http://1.117.58.243:3000/health
 - 服务器 `/home/ubuntu/qifei/backend/src/validators/examValidators.ts` 已同步本地修改
 - 服务器 `/.env` 中所有配置项已在本地 `/.env` 同步
 - 清理服务器上的冗余文件 `CONTRIBUTING.md` 和 `README_EN.md`（2026-05-28 计划删除，本地早已删除）
-- 同步本地 `docker-compose.yml` 的 postgres 镜像版本为 `postgres:16-alpine`（与服务器数据卷一致；本地之前误改为 17，会导致重启容器时数据卷不兼容）
+- 同步本地 `docker-compose.yml` 的 PostgreSQL 镜像版本为 `postgres:18-alpine`；旧版本数据卷须通过 `pg_dump`/`pg_restore` 迁移后再使用。
 
 **部署注意事项：**
 - 修复完成后用户需在浏览器**强制刷新**（Cmd+Shift+R / Ctrl+Shift+R）或用无痕模式访问
@@ -444,13 +444,13 @@ curl -sf http://1.117.58.243:3000/health
 **部署操作：**
 1. rsync 上传代码到服务器
 2. 恢复生产 .env 配置（被 rsync 覆盖）
-3. 修复 docker-compose.yml 中 postgres 版本不兼容问题（17→16）
+3. 迁移旧 PostgreSQL 数据并统一 docker-compose.yml 使用 PostgreSQL 18
 4. 重建并重启 frontend、backend 容器
 5. 验证所有 7 个容器健康
 
 **注意事项：**
 - rsync 会覆盖服务器 `.env` 文件，部署后必须恢复生产配置
-- PostgreSQL 镜像版本必须与现有数据卷一致（当前为 16-alpine）
+- PostgreSQL 运行镜像统一为 `postgres:18-alpine`；16/17 数据卷不得直接复用，须先逻辑迁移。
 - 本次更新不影响数据库数据
 
 ---

@@ -1,9 +1,7 @@
 import { useState, useEffect, useCallback, useMemo, memo } from 'react';
-import { Menu, X, Search, Bell, Globe } from 'lucide-react';
+import { Menu, X, Globe } from 'lucide-react';
 import { useLocation, Link, useNavigationType } from 'react-router-dom';
 import { navMenu } from '../data/aircraftData';
-import { useAppSelector } from '../hooks/useStore';
-import { api } from '../services/api';
 import logo from '../assets/LOGO.png';
 import { useLanguage } from '../contexts/LanguageContext';
 
@@ -24,10 +22,8 @@ const NAV_TRANSLATIONS: Record<string, { zh: string; en: string }> = {
 const Header = () => {
   const [isScrolled, setIsScrolled] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const [unreadCount, setUnreadCount] = useState(0);
   const location = useLocation();
   const navigationType = useNavigationType();
-  const isLoggedIn = useAppSelector((state) => Boolean(state.auth.token));
   const { language, toggleLanguage, t } = useLanguage();
 
   // Optimize scroll handling with passive event listener
@@ -45,24 +41,6 @@ const Header = () => {
       setIsMobileMenuOpen(false);
     }
   }, [location.pathname, navigationType]);
-
-  // Fetch unread notifications with error handling
-  useEffect(() => {
-    const fetchUnread = async () => {
-      if (!isLoggedIn) {
-        setUnreadCount(0);
-        return;
-      }
-      try {
-        const response = await api.get('/notifications/unread-count');
-        setUnreadCount(response.data.count || 0);
-      } catch {
-        // Silently fail on notification count errors
-        setUnreadCount(0);
-      }
-    };
-    fetchUnread();
-  }, [isLoggedIn, location.pathname]);
 
   // Memoize active path check
   const isActive = useCallback((path: string) => {
@@ -150,29 +128,6 @@ const Header = () => {
             <span className="text-xs font-medium">{language === 'zh' ? 'EN' : '中文'}</span>
           </button>
 
-          <Link to="/notifications" className="relative p-2.5 text-gray-300 hover:text-white transition-colors rounded-lg hover:bg-white/5 cursor-pointer" aria-label="Notifications">
-            <Bell className="w-5 h-5" />
-            {unreadCount > 0 && (
-              <span className="absolute -top-1 -right-1 w-5 h-5 bg-red-500 rounded-full text-white text-xs flex items-center justify-center font-medium">
-                {unreadCount > 9 ? '9+' : unreadCount}
-              </span>
-            )}
-          </Link>
-          <Link to="/search" className="p-2.5 text-gray-300 hover:text-white transition-colors rounded-lg hover:bg-white/5 cursor-pointer" aria-label="Search">
-            <Search className="w-5 h-5" />
-          </Link>
-          <Link
-            to="/auth"
-            className="px-5 py-2.5 text-sm font-medium text-gray-300 hover:text-white transition-colors rounded-lg hover:bg-white/5 cursor-pointer"
-          >
-            {t("登录", "Login")}
-          </Link>
-          <Link
-            to="/auth"
-            className="btn-primary text-sm px-5 py-2.5 shadow-md hover:shadow-lg"
-          >
-            {t("注册", "Register")}
-          </Link>
         </div>
 
         {/* Mobile Menu Button */}
@@ -219,18 +174,6 @@ const Header = () => {
                 <Globe className="w-5 h-5" />
                 <span className="font-medium">{language === 'zh' ? 'Switch to English' : '切换到中文'}</span>
               </button>
-              <Link
-                to="/auth"
-                className="w-full py-2.5 text-gray-300 hover:text-white transition-colors text-center rounded-lg hover:bg-white/5 cursor-pointer"
-              >
-                {t("登录", "Login")}
-              </Link>
-              <Link
-                to="/auth"
-                className="btn-primary w-full py-2.5 text-center shadow-md"
-              >
-                {t("注册", "Register")}
-              </Link>
             </div>
           </nav>
         </div>

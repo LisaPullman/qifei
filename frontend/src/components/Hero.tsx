@@ -171,7 +171,9 @@ const Hero = () => {
       <VideoModal
         isOpen={isVideoModalOpen}
         onClose={() => setIsVideoModalOpen(false)}
-        videoSrc="/videos/qifei-promo.mp4"
+        videoSrc="/videos/起飞最新宣传片.mp4"
+        title="起飞！少年机长"
+        subtitle="江苏起飞航空模拟飞行训练中心最新宣传片"
       />
     </section>
   );
