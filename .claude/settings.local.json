@@ -144,7 +144,13 @@
       "Bash(perl -ne 'print \"$1\\\\n\" if /<title>\\(.*?\\)<\\\\/title>/')",
       "Bash(grep -v \":0$\")",
       "Bash(docker cp *)",
-      "Bash(npx tsc *)"
+      "Bash(npx tsc *)",
+      "Bash(md5 -q vedios/起飞最新宣传片.mp4)",
+      "Bash(md5 -q frontend/public/videos/起飞最新宣传片.mp4)",
+      "Bash(docker context *)",
+      "Bash(echo \"exit: $?\")",
+      "Read(//var/run/**)",
+      "Bash(docker -H unix:///var/run/docker.sock ps --format \"{{.Names}}: {{.Status}}\")"
     ]
   },
   "enabledMcpjsonServers": [

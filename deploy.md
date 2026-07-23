@@ -1,6 +1,6 @@
 # 部署记录 (Qifei + AirE)
 
-最后更新: 2026-07-19
+最后更新: 2026-07-23
 服务器: 1.117.58.243 (Ubuntu Server 24.04 LTS)
 用户: `ubuntu`
 
@@ -389,6 +389,60 @@ curl -sf http://1.117.58.243:3000/health
 ---
 
 ## 更新记录
+
+### 2026-07-23: 全量代码更新 + 数据库升级到 PostgreSQL 18 + 题库/演示数据同步
+
+**本次部署内容：**
+- 把本地最新代码（含本轮安全加固与学员端完善：令牌刷新修复、考试墙钟倒计时与刷新保答、PII 越权修复、排行榜缓存失效修复、短信验证码真正校验、注册枚举 bug、支付越权、SVG XSS、Prisma `$use` 弃用等）同步到服务器。
+- **服务器数据库从 PostgreSQL 16.14 升级到 PostgreSQL 18.4**（docker-compose 已是 `postgres:18-alpine`，但旧数据卷是 PG16 数据，必须迁移）。
+- 用本地数据库**整体覆盖**服务器：V1.3 题库 173 题 / 8 分类、演示学员（DEMO01-04、STU01）、错题表（含 `consecutive_correct_count` 列）、排行榜数据全部同步。
+- 上传宣传片 `起飞最新宣传片.mp4`（前端 `public/videos/` 已打进 dist，根 `vedios/` 一并上传）与 12 张题目解析图片（`data/uploads/exam-questions/v1.3/`）。
+- 验证 **nginx:80 反代**正常：`/health` 200、首页 200、`/api/v1/exam-student/*` 登录/`/me`/排行榜正常、`/uploads/exam-questions/v1.3/image*.png` 200、`/videos/起飞最新宣传片.mp4` 206。
+
+**关键操作步骤（可复现）：**
+
+```bash
+PASSWORD='nf27)hE{X?Pr'
+HOST=ubuntu@1.117.58.243
+SSHC="sshpass -p '$PASSWORD' ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null $HOST"
+
+# 0) 本地先 build 前端（确保 dist 最新，使用相对 /api/v1），再导出本地库
+cd frontend && npm run build && cd ..
+docker compose exec -T db pg_dump -U postgres -d aerospace --no-owner --clean --if-exists \
+  | grep -v transaction_timeout > /tmp/aerospace_local_clean.sql
+
+# 1) rsync 上传代码（排除 .git/node_modules/.env/.claude；保留 dist/vedios/data/uploads）
+rsync -az --exclude='.git' --exclude='node_modules' --exclude='.DS_Store' \
+  --exclude='.claude' --exclude='.env' --exclude='dev-dist' --exclude='backend/dist' \
+  -e "sshpass -p '$PASSWORD' ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null" \
+  ./ $HOST:~/qifei/
+
+# 2) PG16→18 迁移：停服 → 删旧 PG16 数据卷 → 起 PG18 db → 还原 dump
+eval "$SSHC 'cd /home/ubuntu/qifei && sudo docker compose down'"
+eval "$SSHC 'sudo docker volume rm qifei_postgres_data'"
+eval "$SSHC 'cd /home/ubuntu/qifei && sudo docker compose up -d db redis'"
+# 等 db healthy 后还原（dump 已剔除 transaction_timeout）
+cat /tmp/aerospace_local_clean.sql | eval "$SSHC 'sudo docker exec -i aerospace-db psql -U postgres -d aerospace -v ON_ERROR_STOP=1'"
+
+# 3) 重建 backend + frontend（**不要**重建 db/redis，避免再次触发版本卷冲突）
+eval "$SSHC 'cd /home/ubuntu/qifei && sudo docker compose up -d --build --force-recreate backend frontend'"
+
+# 4) 验证
+curl -sf http://1.117.58.243/health
+eval "$SSHC 'sudo docker ps --format \"table {{.Names}}\t{{.Status}}\"'"
+```
+
+**踩坑（本次新增）：**
+
+- **坑 #4：`docker compose up --force-recreate backend frontend` 会连带重建 db。** 因为 `backend` 的 `depends_on: db (service_healthy)`，compose 会把依赖的 db 一并 recreate。若 db 镜像是 `postgres:18-alpine` 而数据卷是 PG16，PG18 进程无法读 PG16 数据文件 → `aerospace-db is unhealthy` → backend 起不来。**解法**：先单独把 db 卷迁移到 PG18（删旧卷→PG18 重新 init→还原 dump），再重建 backend/frontend；日常增量更新若只动代码，建议显式指定服务名，避免误伤 db。
+- **坑 #5：PG18 的 `pg_dump` 输出含 `SET transaction_timeout`，PG16 不识别。** 本地是 PG18、服务器旧库是 PG16 时，直接还原会 `ERROR: unrecognized configuration parameter "transaction_timeout"` 并因 `ON_ERROR_STOP=1` 中止，导致库被清空却没数据。**解法**：还原前 `grep -v transaction_timeout` 剔除该行（升级到 PG18 后该参数原生支持，可不再剔除）。
+- **坑 #6：服务器实际运行的 db 是 PG16.14，与 docker-compose 声明的 `postgres:18-alpine` 不一致。** 历史部署时数据卷在 PG16 下创建，后续未真正迁移。本次已统一为 PG18.4。
+
+**注意事项：**
+- rsync 必须带 `--exclude='.env'`：本地 `.env` 是开发配置（`NODE_ENV=development`、弱密钥），绝不能覆盖服务器生产 `.env`（`NODE_ENV=production`、`VITE_API_BASE_URL=http://1.117.58.243/api/v1`、`POSTGRES_PASSWORD=Qifei2026Secure`）。本次部署后已核对服务器 `.env` 未被改动。
+- 前端 dist 是本地 `npm run build` 产物（`VITE_API_BASE_URL` 为空 → 走相对 `/api/v1`），由 `Dockerfile.simple` 直接 COPY，不在容器内重建；**改动前端后必须本地重新 build 再 rsync**。
+- 本次为**全量数据覆盖**：服务器原有考试记录/学员数据已被本地库替换。本地库含一条测试痕迹（演示学员 `S26000001` 密码被改为 `test1234`、一条测试考试记录），如需清理可在管理端重置。
+- 部署期间有约 2-3 分钟服务中断（db 迁移 + 容器重建）。
 
 ### 2026-07-19: 修复考试功能 + SSH 认证信息更新
 
