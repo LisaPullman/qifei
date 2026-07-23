@@ -112,7 +112,11 @@
       "Bash(git checkout *)",
       "Bash(git merge *)",
       "Bash(git stash *)",
-      "Bash(nslookup github.com)"
+      "Bash(nslookup github.com)",
+      "Bash(git -C /Users/foxai/Desktop/qifei log --oneline -15)"
     ]
-  }
+  },
+  "enabledMcpjsonServers": [
+    "supabase-postrest"
+  ]
 }
