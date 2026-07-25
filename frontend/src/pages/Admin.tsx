@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { LogOut, RefreshCw, Plus, Edit3, Trash2, X, Upload, ImageIcon, Loader2 } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState, type ChangeEvent } from 'react';
+import { LogOut, RefreshCw, Plus, Edit3, Trash2, X, Upload, ImageIcon, Loader2, Download, FileSpreadsheet } from 'lucide-react';
 
 import { api } from '../services/api';
 import { useAuth } from '../hooks/useAuth';
@@ -22,7 +22,63 @@ type EntityConfig = {
   label: string;
   endpoint: string;
   columns: string[];
+  columnLabels?: Record<string, string>;
   fields: FieldConfig[];
+};
+
+type BatchImportResult = {
+  successCount: number;
+  failedCount: number;
+  errors: Array<{ row: number; studentNo: string; message: string }>;
+};
+
+const studentImportColumns: Array<[string, string]> = [
+  ['学生ID(必填)', 'studentNo'],
+  ['姓名(必填)', 'name'],
+  ['出生日期(必填)', 'birthDate'],
+  ['学校', 'school'],
+  ['年级', 'gradeLevel'],
+  ['头像URL', 'photoUrl'],
+  ['家庭地址', 'homeAddress'],
+  ['监护人姓名', 'guardianName'],
+  ['监护人单位', 'guardianEmployer'],
+  ['监护人职务', 'guardianJobTitle'],
+  ['监护人电话', 'guardianPhone'],
+  ['证件号', 'idNumber'],
+  ['公开头像(是/否)', 'isPublicPhoto'],
+];
+
+const toImportCellValue = (value: unknown) => {
+  if (value instanceof Date) {
+    // Excel dates are calendar values, not instants. Using local getters shifts the
+    // date backward in negative UTC offsets (for example Los Angeles).
+    const year = value.getUTCFullYear();
+    const month = String(value.getUTCMonth() + 1).padStart(2, '0');
+    const day = String(value.getUTCDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }
+  return value ?? '';
+};
+
+const readStudentImportFile = async (file: File) => {
+  const { default: readXlsxFile } = await import('read-excel-file');
+  const sheetRows = await readXlsxFile(file);
+  if (sheetRows.length < 2) throw new Error('模板中没有可导入的学生数据');
+
+  const headers = sheetRows[0].map((cell) => String(cell ?? '').trim());
+  const indexes = new Map(headers.map((header, index) => [header, index]));
+  const missing = studentImportColumns
+    .slice(0, 3)
+    .map(([header]) => header)
+    .filter((header) => !indexes.has(header));
+  if (missing.length) throw new Error(`模板缺少必填列：${missing.join('、')}`);
+
+  return sheetRows.slice(1)
+    .filter((row) => row.some((cell) => cell !== null && cell !== ''))
+    .map((row) => Object.fromEntries(studentImportColumns.map(([header, key]) => [
+      key,
+      toImportCellValue(row[indexes.get(header) ?? -1]),
+    ])));
 };
 
 const Admin = () => {
@@ -34,8 +90,17 @@ const Admin = () => {
       key: 'students',
       label: '学员信息',
       endpoint: '/admin/students',
-      columns: ['id', 'name', 'birthDate', 'school', 'gradeLevel', 'guardianName'],
+      columns: ['studentNo', 'name', 'birthDate', 'school', 'gradeLevel', 'guardianName'],
+      columnLabels: {
+        studentNo: '学生 ID',
+        name: '姓名',
+        birthDate: '出生日期',
+        school: '学校',
+        gradeLevel: '年级',
+        guardianName: '监护人',
+      },
       fields: [
+        { key: 'studentNo', label: '学生 ID', type: 'text', required: true },
         { key: 'name', label: '姓名', type: 'text', required: true },
         { key: 'birthDate', label: '出生日期', type: 'date', required: true },
         { key: 'school', label: '学校', type: 'text' },
@@ -129,6 +194,8 @@ const Admin = () => {
   // image 字段专用：保存待上传的 File + 上传中状态
   const [imageFiles, setImageFiles] = useState<Record<string, File>>({});
   const [imageUploading, setImageUploading] = useState<Record<string, boolean>>({});
+  const [batchImporting, setBatchImporting] = useState(false);
+  const [batchImportResult, setBatchImportResult] = useState<BatchImportResult | null>(null);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -265,6 +332,26 @@ const Admin = () => {
     }
   }, [active.endpoint, active.label, loadData]);
 
+  const handleBatchImport = useCallback(async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+
+    setError(null);
+    setBatchImportResult(null);
+    setBatchImporting(true);
+    try {
+      const rows = await readStudentImportFile(file);
+      const response = await api.post<BatchImportResult>('/admin/students/batch-import', { rows });
+      setBatchImportResult(response.data);
+      await loadData();
+    } catch (err: any) {
+      setError(err?.message || '批量导入失败');
+    } finally {
+      setBatchImporting(false);
+    }
+  }, [loadData]);
+
   return (
     <div className="min-h-screen bg-[#0a0a1a] text-white">
       <header className="border-b border-white/10 bg-black/20 backdrop-blur">
@@ -310,23 +397,66 @@ const Admin = () => {
         <section className="bg-white/5 rounded-2xl p-6">
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-lg font-semibold">{active.label}</h2>
-            <button
-              onClick={openCreate}
-              className="px-3 py-2 text-sm rounded-lg bg-cyan-500/20 text-cyan-200 hover:bg-cyan-500/30 flex items-center gap-2"
-            >
-              <Plus className="w-4 h-4" />
-              新增
-            </button>
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              {active.key === 'students' && (
+                <>
+                  <a
+                    href="/templates/student-import-template.xlsx"
+                    download
+                    className="px-3 py-2 text-sm rounded-lg bg-white/10 text-gray-200 hover:bg-white/20 flex items-center gap-2"
+                  >
+                    <Download className="w-4 h-4" />
+                    下载导入模板
+                  </a>
+                  <label className={`px-3 py-2 text-sm rounded-lg bg-emerald-500/20 text-emerald-100 hover:bg-emerald-500/30 flex items-center gap-2 ${batchImporting ? 'cursor-wait opacity-60' : 'cursor-pointer'}`}>
+                    {batchImporting ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileSpreadsheet className="w-4 h-4" />}
+                    {batchImporting ? '正在导入' : '批量导入'}
+                    <input
+                      type="file"
+                      accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                      disabled={batchImporting}
+                      onChange={handleBatchImport}
+                      className="hidden"
+                    />
+                  </label>
+                </>
+              )}
+              <button
+                onClick={openCreate}
+                className="px-3 py-2 text-sm rounded-lg bg-cyan-500/20 text-cyan-200 hover:bg-cyan-500/30 flex items-center gap-2"
+              >
+                <Plus className="w-4 h-4" />
+                新增
+              </button>
+            </div>
           </div>
 
           {error && <div className="mb-4 text-sm text-red-300">{error}</div>}
+          {active.key === 'students' && batchImportResult && (
+            <div className={`mb-4 rounded-xl border px-4 py-3 text-sm ${batchImportResult.failedCount ? 'border-amber-300/20 bg-amber-300/10 text-amber-50' : 'border-emerald-300/20 bg-emerald-300/10 text-emerald-50'}`}>
+              <p className="font-medium">
+                导入完成：成功 {batchImportResult.successCount} 条，失败 {batchImportResult.failedCount} 条。
+              </p>
+              {batchImportResult.errors.length > 0 && (
+                <ul className="mt-2 max-h-32 space-y-1 overflow-auto text-xs text-amber-100">
+                  {batchImportResult.errors.map((item) => (
+                    <li key={`${item.row}-${item.studentNo}`}>
+                      第 {item.row} 行{item.studentNo ? `（${item.studentNo}）` : ''}：{item.message}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
 
           <div className="overflow-auto border border-white/10 rounded-xl">
             <table className="min-w-full text-sm">
               <thead className="bg-white/5">
                 <tr>
                   {active.columns.map((col) => (
-                    <th key={col} className="px-3 py-2 text-left font-medium text-gray-300">{col}</th>
+                    <th key={col} className="px-3 py-2 text-left font-medium text-gray-300">
+                      {active.columnLabels?.[col] || col}
+                    </th>
                   ))}
                   <th className="px-3 py-2 text-left font-medium text-gray-300">操作</th>
                 </tr>
@@ -390,6 +520,14 @@ const Admin = () => {
             </div>
 
             <div className="grid md:grid-cols-2 gap-4 max-h-[60vh] overflow-auto pr-2">
+              {active.key === 'students' && (
+                <div className="md:col-span-2 rounded-xl border border-cyan-300/20 bg-cyan-300/10 px-4 py-3 text-sm text-cyan-50">
+                  <strong>考试登录账号：</strong>
+                  学生使用本页录入的“学生 ID”和固定密码
+                  <code className="mx-1 rounded bg-slate-950/60 px-2 py-1 font-mono text-cyan-200">ab123456</code>
+                  登录。固定密码不可修改。
+                </div>
+              )}
               {active.fields.map((field) => (
                 <div key={field.key} className={field.type === 'textarea' || field.type === 'json' || field.type === 'image' ? 'md:col-span-2' : ''}>
                   <label className="block text-sm text-gray-300 mb-2">

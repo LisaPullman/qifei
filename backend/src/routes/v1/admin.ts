@@ -1,6 +1,4 @@
 import { Router } from 'express';
-import bcrypt from 'bcrypt';
-
 import prisma from '../../config/prisma';
 import { requireAuth } from '../../middlewares/auth';
 import { requireAdmin } from '../../middlewares/requireAdmin';
@@ -8,7 +6,6 @@ import { asyncHandler } from '../../utils/asyncHandler';
 import { HttpError } from '../../utils/errors';
 import { createCrudRouter, stripUndefined } from '../../utils/crudHandler';
 import { invalidateCache } from '../../middlewares/cache';
-import { createInitialPassword, createStudentNumber } from '../../services/studentNumber';
 
 const router = Router();
 
@@ -32,6 +29,7 @@ const studentsRouter = createCrudRouter(
     model: 'student',
     transformResponse: (student) => { const { passwordHash, ...safeStudent } = student; return safeStudent; },
     validateCreate: (data) => ({
+      studentNo: String(data.studentNo || '').trim().toUpperCase(),
       name: String(data.name),
       birthDate: toDate(data.birthDate) || new Date(),
       school: data.school ?? null,
@@ -45,6 +43,7 @@ const studentsRouter = createCrudRouter(
       idNumber: data.idNumber ?? null,
     }),
     validateUpdate: (data) => stripUndefined({
+      studentNo: data.studentNo === undefined ? undefined : String(data.studentNo).trim().toUpperCase(),
       name: data.name,
       birthDate: toDate(data.birthDate),
       school: data.school,
@@ -57,6 +56,18 @@ const studentsRouter = createCrudRouter(
       guardianPhone: data.guardianPhone,
       idNumber: data.idNumber,
     }),
+    beforeUpdate: async (id, data) => {
+      if (typeof data.studentNo === 'string') {
+        if (!data.studentNo) throw new HttpError('学生 ID 不能为空', 400);
+        if (data.studentNo.length > 64) throw new HttpError('学生 ID 不能超过 64 个字符', 400);
+        const duplicate = await prisma.student.findFirst({
+          where: { studentNo: data.studentNo, id: { not: id } },
+          select: { id: true },
+        });
+        if (duplicate) throw new HttpError('该学生 ID 已存在，请使用其他 ID', 409);
+      }
+      return data;
+    },
     afterCreate: async () => {
       await invalidateCache('students:*');
     },
@@ -70,35 +81,126 @@ const studentsRouter = createCrudRouter(
   { paginate: false }
 );
 
-// Student creation is intentionally explicit: it allocates a login account and returns
-// the one-time password exactly once, while list/detail responses never expose hashes.
+// The administrator supplies the unique student login ID. The shared exam password is
+// enforced only by the login route and cannot be written through the management API.
 router.post('/students', asyncHandler(async (req, res) => {
-  const initialPassword = String(req.body?.initialPassword || createInitialPassword());
-  if (initialPassword.length < 8) throw new HttpError('初始密码至少 8 位', 400);
-  for (let retry = 0; retry < 3; retry += 1) {
-    try {
-      const student = await prisma.student.create({ data: {
-        name: String(req.body?.name || '').trim(),
-        birthDate: toDate(req.body?.birthDate) || new Date(),
-        school: req.body?.school || null, gradeLevel: toNumber(req.body?.gradeLevel),
-        photoUrl: req.body?.photoUrl || null, homeAddress: req.body?.homeAddress || null,
-        guardianName: req.body?.guardianName || null, guardianEmployer: req.body?.guardianEmployer || null,
-        guardianJobTitle: req.body?.guardianJobTitle || null, guardianPhone: req.body?.guardianPhone || null,
-        idNumber: req.body?.idNumber || null, studentNo: await createStudentNumber(),
-        passwordHash: await bcrypt.hash(initialPassword, 10), isPublicPhoto: Boolean(req.body?.isPublicPhoto),
-      } });
-      await invalidateCache('students:*');
-      return res.status(201).json({ ...student, passwordHash: undefined, initialPassword });
-    } catch (error: any) { if (error?.code !== 'P2002' || retry === 2) throw error; }
+  const studentNo = String(req.body?.studentNo || '').trim().toUpperCase();
+  const name = String(req.body?.name || '').trim();
+  if (!studentNo) throw new HttpError('学生 ID 不能为空', 400);
+  if (studentNo.length > 64) throw new HttpError('学生 ID 不能超过 64 个字符', 400);
+  if (!name) throw new HttpError('学生姓名不能为空', 400);
+
+  try {
+    const student = await prisma.student.create({ data: {
+      name,
+      birthDate: toDate(req.body?.birthDate) || new Date(),
+      school: req.body?.school || null, gradeLevel: toNumber(req.body?.gradeLevel),
+      photoUrl: req.body?.photoUrl || null, homeAddress: req.body?.homeAddress || null,
+      guardianName: req.body?.guardianName || null, guardianEmployer: req.body?.guardianEmployer || null,
+      guardianJobTitle: req.body?.guardianJobTitle || null, guardianPhone: req.body?.guardianPhone || null,
+      idNumber: req.body?.idNumber || null, studentNo,
+      isPublicPhoto: Boolean(req.body?.isPublicPhoto),
+    } });
+    await invalidateCache('students:*');
+    const { passwordHash: _passwordHash, ...safeStudent } = student;
+    return res.status(201).json(safeStudent);
+  } catch (error: any) {
+    if (error?.code === 'P2002') throw new HttpError('该学生 ID 已存在，请使用其他 ID', 409);
+    throw error;
   }
 }));
-router.post('/students/:id/reset-password', asyncHandler(async (req, res) => {
-  const id = toNumber(req.params.id); if (!id) throw new HttpError('Invalid id', 400);
-  const initialPassword = String(req.body?.password || createInitialPassword());
-  if (initialPassword.length < 8) throw new HttpError('密码至少 8 位', 400);
-  await prisma.student.update({ where: { id }, data: { passwordHash: await bcrypt.hash(initialPassword, 10) } });
-  res.json({ initialPassword });
+
+router.post('/students/batch-import', asyncHandler(async (req, res) => {
+  const rows = Array.isArray(req.body?.rows) ? req.body.rows : [];
+  if (!rows.length) throw new HttpError('导入文件中没有学生数据', 400);
+  if (rows.length > 500) throw new HttpError('单次最多导入 500 名学生', 400);
+
+  const errors: Array<{ row: number; studentNo: string; message: string }> = [];
+  const seen = new Set<string>();
+  const candidates: Array<{
+    row: number;
+    studentNo: string;
+    data: {
+      studentNo: string;
+      name: string;
+      birthDate: Date;
+      school: string | null;
+      gradeLevel: number | null;
+      photoUrl: string | null;
+      homeAddress: string | null;
+      guardianName: string | null;
+      guardianEmployer: string | null;
+      guardianJobTitle: string | null;
+      guardianPhone: string | null;
+      idNumber: string | null;
+      isPublicPhoto: boolean;
+    };
+  }> = [];
+
+  rows.forEach((raw: any, index: number) => {
+    const row = index + 2;
+    const studentNo = String(raw?.studentNo || '').trim().toUpperCase();
+    const name = String(raw?.name || '').trim();
+    const birthDate = toDate(raw?.birthDate);
+    const gradeLevel = toNumber(raw?.gradeLevel);
+
+    if (!studentNo) errors.push({ row, studentNo, message: '学生 ID 不能为空' });
+    else if (studentNo.length > 64) errors.push({ row, studentNo, message: '学生 ID 不能超过 64 个字符' });
+    else if (seen.has(studentNo)) errors.push({ row, studentNo, message: '文件内学生 ID 重复' });
+    else if (!name) errors.push({ row, studentNo, message: '姓名不能为空' });
+    else if (!birthDate) errors.push({ row, studentNo, message: '出生日期无效，请使用 YYYY-MM-DD' });
+    else if (raw?.gradeLevel !== null && raw?.gradeLevel !== undefined && raw?.gradeLevel !== '' && gradeLevel === null) {
+      errors.push({ row, studentNo, message: '年级必须是数字' });
+    } else {
+      candidates.push({
+        row,
+        studentNo,
+        data: {
+          studentNo,
+          name,
+          birthDate,
+          school: raw?.school ? String(raw.school).trim() : null,
+          gradeLevel,
+          photoUrl: raw?.photoUrl ? String(raw.photoUrl).trim() : null,
+          homeAddress: raw?.homeAddress ? String(raw.homeAddress).trim() : null,
+          guardianName: raw?.guardianName ? String(raw.guardianName).trim() : null,
+          guardianEmployer: raw?.guardianEmployer ? String(raw.guardianEmployer).trim() : null,
+          guardianJobTitle: raw?.guardianJobTitle ? String(raw.guardianJobTitle).trim() : null,
+          guardianPhone: raw?.guardianPhone ? String(raw.guardianPhone).trim() : null,
+          idNumber: raw?.idNumber ? String(raw.idNumber).trim() : null,
+          isPublicPhoto: raw?.isPublicPhoto === true || ['是', 'TRUE', '1'].includes(String(raw?.isPublicPhoto || '').trim().toUpperCase()),
+        },
+      });
+      seen.add(studentNo);
+    }
+  });
+
+  const existing = candidates.length
+    ? await prisma.student.findMany({
+        where: { studentNo: { in: candidates.map((item) => item.studentNo) } },
+        select: { studentNo: true },
+      })
+    : [];
+  const existingIds = new Set(existing.map((student) => student.studentNo));
+  const valid = candidates.filter((candidate) => {
+    if (!existingIds.has(candidate.studentNo)) return true;
+    errors.push({ row: candidate.row, studentNo: candidate.studentNo, message: '该学生 ID 已存在' });
+    return false;
+  });
+
+  if (valid.length) {
+    await prisma.student.createMany({ data: valid.map((candidate) => candidate.data) });
+    await invalidateCache('students:*');
+  }
+
+  errors.sort((a, b) => a.row - b.row);
+  res.status(valid.length ? 201 : 200).json({
+    successCount: valid.length,
+    failedCount: errors.length,
+    errors,
+  });
 }));
+
 router.patch('/students/:id/photo-public', asyncHandler(async (req, res) => {
   const id = toNumber(req.params.id); if (!id) throw new HttpError('Invalid id', 400);
   const student = await prisma.student.update({ where: { id }, data: { isPublicPhoto: Boolean(req.body?.isPublicPhoto) } });

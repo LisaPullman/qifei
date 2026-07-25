@@ -58,7 +58,9 @@
 ## ✨ 功能特性
 
 ### 👨‍🎓 学员管理
-- 学员档案（个人信息、监护人、联系方式、照片）
+- 学员档案（学生 ID、个人信息、监护人、联系方式、照片）；学生 ID 由管理员录入且全局唯一
+- 学员考试账号使用学生 ID，固定密码为 `ab123456`，系统不提供修改或重置入口
+- 管理后台支持下载 `.xlsx` 模板并批量导入，单次最多 500 条，返回逐行校验结果
 - 学员分类、标签与培训记录跟踪
 - 学员课程表、考勤、成绩查询
 
@@ -73,8 +75,9 @@
 - 自动评分、及格判定（80 分及格）与考试记录
 - 完整的答题明细（ExamResult）与历史追溯
 - 题库管理、难度分级（EASY / MEDIUM / HARD）
-- **考试中心统一入口**：`/exam-center/login`，管理员使用平台账号进入 `/admin`，学员使用学号进入 `/exam-student`
+- **考试中心统一入口**：`/exam-center/login`，管理员使用平台账号进入 `/admin`，学员使用管理员录入的学生 ID 与固定密码 `ab123456` 进入 `/exam-student`
 - **学员答题区**：模拟刷题即时解析、正式考试限时/次数控制、错题答对自动移出、总榜/周榜
+- **学员批量导入**：管理后台提供 `.xlsx` 模板下载、最多 500 条批量导入及逐行错误反馈
 - **题库初始化**：可从航空知识 DOCX 导入题干、A/B/C 选项、答案、解析及解析图片；图片通过 `/uploads` 静态服务访问
 - **审计**：正式考试记录切屏等可疑事件，供管理员追溯
 
@@ -152,7 +155,7 @@
 | **Redux Toolkit** | ^2.11.2 | 状态管理（`authSlice`） |
 | **React Query** | ^5.62.0 | 数据获取与缓存 |
 | **Framer Motion** | ^12.25.0 | 动画 |
-| **Axios** | ^1.13.2 | HTTP 客户端（含 401 自动刷新） |
+| **Axios** | ^1.18.1 | HTTP 客户端（含 401 自动刷新） |
 | **Vite PWA** | ^1.2.0 | PWA / Service Worker |
 | **Lucide / Heroicons** | ^0.562 / ^2.2 | 图标库 |
 | **Zod** | ^4.3.6 | 前端表单/接口校验 |
@@ -161,7 +164,7 @@
 
 | 技术 | 版本 | 说明 |
 |------|------|------|
-| **Node.js** | ≥ 18 LTS | 运行时（Docker 使用 `node:18-bullseye-slim`） |
+| **Node.js** | ≥ 18 LTS | 运行时（后端 Docker 使用 `node:22-alpine`） |
 | **TypeScript** | ^5.9.3 | 类型安全 |
 | **Express** | ^5.2.1 | Web 框架 |
 | **Prisma** | ^5.22.0 | ORM + 迁移 |
@@ -390,11 +393,13 @@ GET    /students/:id/training   # 培训记录
 
 # 管理后台（需 ADMIN 角色）
 GET    /admin/students          # 学员管理
+POST   /admin/students          # 录入学员（studentNo/学生 ID 必填且唯一）
+POST   /admin/students/batch-import # 按模板批量导入学员（最多 500 条）
 GET    /admin/exam-questions    # 题库管理
 GET    /admin/orders            # 订单管理
 
 # 学员考试（学员 JWT）
-POST   /exam-student/auth/login # 学号 + 密码登录
+POST   /exam-student/auth/login # 学生 ID + 固定密码 ab123456 登录
 GET    /exam-student/me         # 学员与学习统计
 POST   /exam-student/practice/start
 POST   /exam-student/practice/submit
@@ -526,21 +531,27 @@ cp .env.example .env
 #     JWT_SECRET / JWT_REFRESH_SECRET（强随机字符串）
 #     DEFAULT_ADMIN_PASSWORD（首次启动自动创建管理员）
 
-# 3. 启动核心服务（db / redis / backend / frontend）
-docker compose up -d
+# 3. 构建前端静态文件（frontend/Dockerfile.simple 会将 dist 打包进 Nginx）
+cd frontend && npm ci && npm run build && cd ..
 
-# 4. 应用数据库迁移并生成客户端
-docker compose exec backend npx prisma migrate deploy
-docker compose exec backend npx prisma generate
+# 4. 启动数据库并初始化 schema
+docker compose up -d db redis
+docker compose run --rm backend npx prisma migrate deploy
 
-# 5. 访问
+# 首次部署且仓库暂无迁移文件时，可改用：
+# docker compose run --rm backend npx prisma db push --skip-generate
+
+# 5. 启动全部核心服务（db / redis / backend / frontend）
+docker compose up -d --build
+
+# 6. 访问
 #   前端:       http://localhost:8080
 #   后端 API:   http://localhost:4000/api/v1
 #   API 文档:   http://localhost:4000/api-docs
 #   管理后台:   http://localhost:8080/admin-login
 #   考试中心:   http://localhost:8080/exam-center/login
-#     本地初始化账号：管理员 admin / admin；学员 stu01 / stu01
-#     生产环境请通过环境变量或管理端设置强密码，勿使用上述示例凭证。
+#     管理员账号由 DEFAULT_ADMIN_PHONE / DEFAULT_ADMIN_PASSWORD 初始化
+#     学员账号由管理员录入：学生 ID / 固定密码 ab123456
 ```
 
 > 如需启用 Nginx 反向代理（80/443/3000 端口），附加 `--profile with-nginx`：
@@ -563,6 +574,8 @@ REDIS_PORT=6379
 BACKEND_PORT=4000
 JWT_SECRET=your_jwt_secret_key           # ⚠️ 强随机
 JWT_REFRESH_SECRET=your_refresh_token    # ⚠️ 强随机
+EXAM_STUDENT_JWT_SECRET=your_student_jwt_secret
+EXAM_STUDENT_JWT_REFRESH_SECRET=your_student_refresh_secret
 TOKEN_EXPIRES_IN=15m
 REFRESH_TOKEN_EXPIRES_IN=7d
 NODE_ENV=production
@@ -845,6 +858,15 @@ chore:    构建 / 工具链相关
 ---
 
 ## 📝 更新日志
+
+### 2026-07-25 — 学生 ID、固定考试密码与批量导入
+
+- 管理员新增或编辑学员时，学生 ID 改为必填且全局唯一；学员使用该 ID 登录考试系统。
+- 学员考试密码统一固定为 `ab123456`，后端不再读取或校验档案中的可变密码，并移除管理端重置密码入口。
+- 学员管理新增 `.xlsx` 批量导入：提供“学生导入/填写说明”双工作表模板，支持最多 500 条、重复 ID 校验、合法记录部分写入及逐行错误反馈。
+- 修复 Excel 日期在不同时区解析时可能回退一天的问题，导入日期统一按 UTC 年/月/日处理。
+- Docker 后端基础镜像升级为 Node.js 22 Alpine，并补齐令牌有效期与默认管理员环境变量的 Compose 传递。
+- 本地 Docker 端到端验证：数据库与 Redis 健康；管理员成功导入 1 名学员；该学员以固定密码登录并完成正式考试，成绩 10/10；复测学员、试卷、题目、分类与作答数据随后全部清理。
 
 ### 2026-07-23 — 安全加固、可靠性修复与学员端完善（代码优化轮）
 

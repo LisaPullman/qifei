@@ -1,5 +1,4 @@
 import { Router } from 'express';
-import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import prisma from '../../config/prisma';
 import redis from '../../config/redis';
@@ -8,6 +7,7 @@ import { asyncHandler } from '../../utils/asyncHandler';
 import { HttpError } from '../../utils/errors';
 import { authRateLimit } from '../../middlewares/rateLimit';
 import { studentOnly } from '../../middlewares/studentOnly';
+import { STUDENT_EXAM_PASSWORD } from '../../config/studentExam';
 
 const router = Router();
 const choices = ['A', 'B', 'C'];
@@ -18,9 +18,9 @@ const publicQuestion = (q: { id: number; questionText: string; optionA: string; 
 router.post('/auth/login', authRateLimit, asyncHandler(async (req, res) => {
   const studentNo = String(req.body?.studentNo || '').trim().toUpperCase();
   const password = String(req.body?.password || '');
-  if (!studentNo || !password) throw new HttpError('学号和密码不能为空', 400);
+  if (!studentNo || !password) throw new HttpError('学生 ID 和密码不能为空', 400);
   const student = await prisma.student.findUnique({ where: { studentNo } });
-  if (!student?.passwordHash || !(await bcrypt.compare(password, student.passwordHash))) throw new HttpError('学号或密码错误', 401);
+  if (!student || password !== STUDENT_EXAM_PASSWORD) throw new HttpError('学生 ID 或密码错误', 401);
   const payload = tokenPayload(student);
   const token = jwt.sign(payload, env.examStudentJwtSecret, { expiresIn: '15m', issuer: 'qifei-exam-student', audience: 'exam-student' });
   const refreshToken = jwt.sign(payload, env.examStudentJwtRefreshSecret, { expiresIn: '7d', issuer: 'qifei-exam-student', audience: 'exam-student' });
