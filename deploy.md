@@ -1,6 +1,6 @@
 # 部署记录 (Qifei + AirE)
 
-最后更新: 2026-07-23
+最后更新: 2026-07-25
 服务器: 1.117.58.243 (Ubuntu Server 24.04 LTS)
 用户: `ubuntu`
 
@@ -389,6 +389,71 @@ curl -sf http://1.117.58.243:3000/health
 ---
 
 ## 更新记录
+
+### 2026-07-25: 增量部署「学员编号 + 批量导入」功能（保留服务器数据）
+
+**本次部署内容：**
+- 同步本地最新代码（commit `6b6a7ba` Add student ID and batch processing features）到服务器。
+- 新功能：管理端学员**批量导入**（Excel 模板 `frontend/public/templates/student-import-template.xlsx`）、学员编号（student ID）相关逻辑（新增 `backend/src/config/studentExam.ts`、`backend/src/routes/v1/admin.ts` +158 行、`examStudent.ts` 微调）、前端 `Admin.tsx` +160 行。
+- 涉及基础件变更（`backend/Dockerfile`、`backend/.dockerignore`、`docker-compose.yml`、`frontend/package.json`）→ **重建 backend + frontend 镜像**。
+- **未改 `prisma/schema.prisma`**（本次提交未触碰），无需 DB 迁移。
+
+**数据库处理（重要决策，避免误删生产数据）：**
+- 用户原计划「以本地 docker 数据覆盖服务器数据」。**实测本地 docker 库为空**（仅 1 条 user，题库 / 学员 / 考试记录全 0），而服务器库有真实生产数据（174 题 / 3 学员 / 180 考试结果 / 14 attempts / 5 分类）。
+- 若按字面覆盖将**清空服务器题库与考试记录**，与意图相悖。经确认改为 **保留服务器数据，仅部署代码**，零数据丢失。
+- 本地 docker 库为空的根因：本地仓库根**无 `.env`**，`docker-compose` 用默认 `POSTGRES_PASSWORD=postgres` 起了一个全新空库；2026-07-23 全量部署后本地未再 seed / 还原，导致本地库与服务器库脱节。
+
+**安全网：**
+- 部署前先把服务器当前库 dump 到本地 `SQL/server_backup_20260725.sql`（205 KB，37 个 COPY 块，含 exam_questions / students / exam_results / users / exam_categories 全表），可随时回滚。
+
+**关键操作步骤（可复现）：**
+
+```bash
+PASSWORD='nf27)hE{X?Pr'
+HOST=ubuntu@1.117.58.243
+SSHC="sshpass -p '$PASSWORD' ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null $HOST"
+
+# 0) 本地 build 前端（无 .env → VITE_API_BASE_URL 未设 → 相对 /api/v1，适配宿主机 nginx 反代）
+cd /Users/foxai/Desktop/qifei/frontend && npm ci && npm run build && cd ..
+
+# 1) 服务器 DB 安全备份（下载到本地，覆盖前必备）
+eval "$SSHC 'sudo docker exec aerospace-db pg_dump -U postgres -d aerospace --no-owner --clean --if-exists'" \
+  > SQL/server_backup_20260725.sql
+
+# 2) rsync 上传代码（关键：--exclude='.env' 保生产配置；含 frontend/dist；不含 backend/dist/node_modules）
+rsync -az --exclude='.git' --exclude='node_modules' --exclude='.DS_Store' \
+  --exclude='.claude' --exclude='.kiro' --exclude='.playwright-mcp' \
+  --exclude='.env' --exclude='dev-dist' --exclude='backend/dist' \
+  -e "sshpass -p '$PASSWORD' ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null" \
+  /Users/foxai/Desktop/qifei/ $HOST:~/qifei/
+
+# 3) 重建 backend + frontend 镜像
+eval "$SSHC 'cd /home/ubuntu/qifei && sudo docker compose build backend frontend'"
+
+# 4) 只重建 backend/frontend 容器（--no-deps 不动 db/redis，规避坑 #4）
+eval "$SSHC 'cd /home/ubuntu/qifei && sudo docker compose up -d --no-deps --force-recreate backend frontend'"
+
+# 5) 验证
+curl -sf http://1.117.58.243/health
+eval "$SSHC 'sudo docker ps --format \"table {{.Names}}\t{{.Status}}\"'"
+```
+
+**验证结果：**
+- 7 个容器全部 healthy（backend/frontend 重建后健康；db / redis / airE 未受影响，仍 Up 2 天 / 2 个月）。
+- `/health` 200、首页 `/` 200、`:3000/health`（airE）200。
+- 前端新产物已生效：`index.html` 引用 `index-D1NQhetf.js`，新 chunk `Admin-Bw84IsZE.js` / `ExamSession-DagA0D24.js` 均 200。
+- 新代码已进入运行容器：`/app/src/config/studentExam.ts` 存在，`admin.ts` 含 57 处 student 引用，`student-import-template.xlsx` 已就位。
+- backend 启动日志正常（`Admin user already exists, skipping bootstrap`，无报错）。
+- **数据完整**：users=3 / students=3 / exam_questions=174 / exam_results=180 / exam_categories=5，与部署前一致。
+
+**注意事项 / 踩坑：**
+
+- **新增坑 #7：本地 docker 库为空却被当作"权威数据源"。** 本地仓库根无 `.env`，`docker-compose` 以默认密码 `postgres` 初始化了空库；2026-07-23 全量部署后本地未再 seed/还原，导致本地库与服务器库脱节。**教训**：执行"用本地库覆盖服务器"前，必须先 `SELECT COUNT(*)` 核对本地库各表行数，确认本地确为最新数据，否则会反向清空生产数据（本次因先核对而避免）。
+- **`docker compose up --force-recreate backend frontend` 默认会连带重建 depends_on 的 db**（见坑 #4）。本次用 `--no-deps` 显式隔离，db/redis 零影响；db 与镜像同为 PG18，即便误重建也不再有版本卷冲突。
+- **backend 以 `npm run dev`（ts-node-dev）运行，源码烤进镜像（`COPY . .`），非卷挂载** —— 改后端代码必须 `--build` 重建镜像才生效，光重启容器不够。本次已 `docker compose build backend` 重建。
+- **本次 `docker-compose.yml` 改动**：给 `TOKEN_EXPIRES_IN` / `REFRESH_TOKEN_EXPIRES_IN` 补默认值、新增 `DEFAULT_ADMIN_PHONE` / `DEFAULT_ADMIN_PASSWORD` 透传（服务器 `.env` 已设这两项，正常）。`EXAM_STUDENT_JWT_SECRET` 在本次提交之前就已存在，非新增、非回归。
+- **服务器 `.env` 仍是 2026-05-28 旧版（510 B）**，未设 `EXAM_STUDENT_JWT_SECRET` / `EXAM_STUDENT_JWT_REFRESH_SECRET`，依赖 compose 默认值运行（与历史一致）。上线前建议补齐强随机值。
+- 本次为**纯代码增量更新**，无 DB 结构变更、无数据迁移；服务中断 < 1 分钟（仅 backend/frontend 容器重建）。
 
 ### 2026-07-23: 全量代码更新 + 数据库升级到 PostgreSQL 18 + 题库/演示数据同步
 

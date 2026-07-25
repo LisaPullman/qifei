@@ -150,7 +150,15 @@
       "Bash(docker context *)",
       "Bash(echo \"exit: $?\")",
       "Read(//var/run/**)",
-      "Bash(docker -H unix:///var/run/docker.sock ps --format \"{{.Names}}: {{.Status}}\")"
+      "Bash(docker -H unix:///var/run/docker.sock ps --format \"{{.Names}}: {{.Status}}\")",
+      "Bash(npm ci *)",
+      "Bash(grep -E '\\\\.env$|frontend/dist')",
+      "Bash(grep -E '\\(^|/\\)\\\\.env\\($|/\\)')",
+      "Bash(awk '/container_name: aerospace-backend/,/^  [a-z]/' docker-compose.yml)",
+      "Bash(git check-ignore *)",
+      "Bash(npm --version)",
+      "Bash(psql --version)",
+      "Bash(brew services *)"
     ]
   },
   "enabledMcpjsonServers": [
