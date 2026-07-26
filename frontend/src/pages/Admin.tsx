@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent } from 'react';
-import { LogOut, RefreshCw, Plus, Edit3, Trash2, X, Upload, ImageIcon, Loader2, Download, FileSpreadsheet } from 'lucide-react';
+import { LogOut, RefreshCw, Plus, Edit3, Trash2, X, Upload, ImageIcon, Loader2, Download, FileSpreadsheet, Search } from 'lucide-react';
 
 import { api } from '../services/api';
 import { useAuth } from '../hooks/useAuth';
@@ -196,23 +196,38 @@ const Admin = () => {
   const [imageUploading, setImageUploading] = useState<Record<string, boolean>>({});
   const [batchImporting, setBatchImporting] = useState(false);
   const [batchImportResult, setBatchImportResult] = useState<BatchImportResult | null>(null);
+  const [questionKeyword, setQuestionKeyword] = useState('');
+  const [appliedQuestionKeyword, setAppliedQuestionKeyword] = useState('');
 
   const loadData = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const res = await api.get(active.endpoint);
+      const res = await api.get(active.endpoint, {
+        params: active.key === 'exam-questions' && appliedQuestionKeyword
+          ? { keyword: appliedQuestionKeyword }
+          : undefined,
+      });
       setRows(Array.isArray(res.data) ? res.data : []);
     } catch (err: any) {
       setError(err?.message || '加载失败');
     } finally {
       setLoading(false);
     }
-  }, [active.endpoint]);
+  }, [active.endpoint, active.key, appliedQuestionKeyword]);
 
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  const handleQuestionSearch = useCallback(() => {
+    setAppliedQuestionKeyword(questionKeyword.trim());
+  }, [questionKeyword]);
+
+  const clearQuestionSearch = useCallback(() => {
+    setQuestionKeyword('');
+    setAppliedQuestionKeyword('');
+  }, []);
 
   const openCreate = useCallback(() => {
     setEditingRow(null);
@@ -446,6 +461,57 @@ const Admin = () => {
                   ))}
                 </ul>
               )}
+            </div>
+          )}
+
+          {active.key === 'exam-questions' && (
+            <div className="mb-4 rounded-xl border border-cyan-300/15 bg-slate-950/30 p-4">
+              <form
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  handleQuestionSearch();
+                }}
+                className="flex flex-col gap-3 sm:flex-row sm:items-center"
+                role="search"
+              >
+                <label htmlFor="question-bank-keyword" className="sr-only">搜索整个题库</label>
+                <div className="relative min-w-0 flex-1">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-cyan-300" />
+                  <input
+                    id="question-bank-keyword"
+                    type="search"
+                    maxLength={100}
+                    value={questionKeyword}
+                    onChange={(event) => setQuestionKeyword(event.target.value)}
+                    placeholder="搜索题干、选项、解析或题目分类"
+                    className="w-full rounded-lg border border-white/10 bg-white/5 py-2.5 pl-10 pr-3 text-sm text-white outline-none transition placeholder:text-slate-500 focus:border-cyan-300/60 focus:ring-2 focus:ring-cyan-300/10"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="inline-flex items-center justify-center gap-2 rounded-lg bg-cyan-500/25 px-4 py-2.5 text-sm font-medium text-cyan-100 transition hover:bg-cyan-500/35 disabled:cursor-wait disabled:opacity-60"
+                >
+                  <Search className="h-4 w-4" />
+                  搜索题库
+                </button>
+                {(questionKeyword || appliedQuestionKeyword) && (
+                  <button
+                    type="button"
+                    onClick={clearQuestionSearch}
+                    className="rounded-lg px-3 py-2.5 text-sm text-slate-300 transition hover:bg-white/10 hover:text-white"
+                  >
+                    清空
+                  </button>
+                )}
+              </form>
+              <p className="mt-2 text-xs text-slate-400" aria-live="polite">
+                {loading
+                  ? (appliedQuestionKeyword ? '正在搜索整个题库…' : '正在加载题库…')
+                  : appliedQuestionKeyword
+                  ? `关键词“${appliedQuestionKeyword}”共找到 ${rows.length} 道题`
+                  : `当前题库共 ${rows.length} 道题`}
+              </p>
             </div>
           )}
 

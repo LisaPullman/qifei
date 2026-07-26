@@ -158,7 +158,18 @@
       "Bash(git check-ignore *)",
       "Bash(npm --version)",
       "Bash(psql --version)",
-      "Bash(brew services *)"
+      "Bash(brew services *)",
+      "Bash(PGPASSWORD=postgres psql -U postgres -p 5432 -h localhost -c \"SELECT version\\(\\);\")",
+      "Bash(redis-cli ping *)",
+      "Bash(timeout 120 npx ts-node --transpile-only src/tests/examQuestionSearch.test.ts)",
+      "Bash(npx ts-node *)",
+      "Bash(echo \"rsync exit=$?\")",
+      "Bash(set +e)",
+      "Bash(rsync -az --exclude=.git --exclude=node_modules --exclude=.DS_Store --exclude=.claude --exclude=.kiro --exclude=.playwright-mcp --exclude=.env --exclude=dev-dist --exclude=backend/dist -e 'sshpass -p '\\\\''nf27\\)hE{X?Pr'\\\\'' ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null' ./ ubuntu@1.117.58.243:~/qifei/)",
+      "Read(//tmp/**)",
+      "Bash(grep -viE \"^\\\\s*$|writing image|naming to|=>|#[0-9]\")",
+      "Bash(grep -vE \"^\\\\s*//|^\\\\s*$\")",
+      "Bash(grep -nA20 \"^model User \" prisma/schema.prisma)"
     ]
   },
   "enabledMcpjsonServers": [

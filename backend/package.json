@@ -10,7 +10,8 @@
     "lint": "eslint \"src/**/*.{ts,tsx}\"",
     "format": "prettier --write \"src/**/*.{ts,tsx,js,json,md}\"",
     "seed": "ts-node-dev --transpile-only prisma/seed.ts",
-    "import:question-bank": "ts-node-dev --transpile-only src/scripts/importQuestionBank.ts"
+    "import:question-bank": "ts-node-dev --transpile-only src/scripts/importQuestionBank.ts",
+    "test:question-search": "ts-node --transpile-only src/tests/examQuestionSearch.test.ts"
   },
   "keywords": [],
   "author": "",

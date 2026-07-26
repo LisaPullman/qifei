@@ -6,6 +6,10 @@ import { asyncHandler } from '../../utils/asyncHandler';
 import { HttpError } from '../../utils/errors';
 import { createCrudRouter, stripUndefined } from '../../utils/crudHandler';
 import { invalidateCache } from '../../middlewares/cache';
+import {
+  buildExamQuestionSearchWhere,
+  normalizeExamQuestionKeyword,
+} from '../../utils/examQuestionSearch';
 
 const router = Router();
 
@@ -211,8 +215,16 @@ router.use('/students', studentsRouter);
 // Exam Questions
 router.get(
   '/exam-questions',
-  asyncHandler(async (_req, res) => {
-    const items = await prisma.examQuestion.findMany({ orderBy: { id: 'desc' } });
+  asyncHandler(async (req, res) => {
+    const keyword = normalizeExamQuestionKeyword(req.query.keyword);
+    if (keyword.length > 100) {
+      throw new HttpError('搜索关键词不能超过 100 个字符', 400);
+    }
+
+    const items = await prisma.examQuestion.findMany({
+      where: buildExamQuestionSearchWhere(keyword),
+      orderBy: { id: 'desc' },
+    });
     res.json(items);
   })
 );

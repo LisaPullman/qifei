@@ -1,6 +1,6 @@
 # 部署记录 (Qifei + AirE)
 
-最后更新: 2026-07-25
+最后更新: 2026-07-26
 服务器: 1.117.58.243 (Ubuntu Server 24.04 LTS)
 用户: `ubuntu`
 
@@ -389,6 +389,68 @@ curl -sf http://1.117.58.243:3000/health
 ---
 
 ## 更新记录
+
+### 2026-07-26: 增量部署「管理员题库全库关键词搜索」功能（保留服务器数据，零丢失）
+
+**本次部署内容：**
+- 新功能：管理端题库**全库关键词搜索**。在「题库管理」页新增搜索框，支持按关键词检索题干、选项 A/B/C、解析、题目分类（大小写不敏感 `contains` 模糊匹配），并实时显示命中题数。
+- 后端：新增 `backend/src/utils/examQuestionSearch.ts`（构造 Prisma `OR` 模糊匹配 where 子句）+ 单测 `backend/src/tests/examQuestionSearch.test.ts`；`backend/src/routes/v1/admin.ts` 的 `GET /exam-questions` 接受 `keyword` 查询参（≤100 字符，超长返回 400）；`backend/package.json` 新增 `test:question-search` 脚本。
+- 前端：`frontend/src/pages/Admin.tsx` 在 `exam-questions` 标签下加搜索表单（含结果计数 `当前题库共 N 道题` / `关键词"X"共找到 N 道题`、清空按钮）。
+- **未改 `prisma/schema.prisma`**（已核对 `git diff`），无需 DB 迁移——纯代码增量。
+
+**数据库处理（沿用 2026-07-25 安全模式）：**
+- 用户要求「先备份、部署后恢复数据」。本次**无 schema 变更**，安全做法是 **备份作为安全网 + 用 `--no-deps` 仅重建 backend/frontend 容器、完全不触碰 db/redis**，数据自始至终未被覆盖，等价于「恢复即原状」。强行 `pg_dump` → 再 restore 相同数据是空操作且徒增「清表后还原失败」风险，故未执行（备份已就位，必要时可一键回滚）。
+- 部署前先把服务器当前库 dump 到本地 `SQL/server_backup_20260726.sql`（223 KB，37 个 COPY 块，含 exam_questions / students / exam_results / users / exam_categories 全表）。
+
+**关键操作步骤（可复现）：**
+
+```bash
+PASSWORD='nf27)hE{X?Pr'
+HOST=ubuntu@1.117.58.243
+SSHC() { sshpass -p "$PASSWORD" ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "$HOST" "$1"; }
+
+# 0) 本地：跑单测 + build 前端（无根 .env → VITE_API_BASE_URL 为空 → 相对 /api/v1，适配宿主机 nginx 反代）
+cd backend && npx ts-node --transpile-only src/tests/examQuestionSearch.test.ts   # → 题库关键词搜索测试通过
+cd ../frontend && npm run build                                                     # 生成新 Admin-DGCoXKM_.js chunk
+
+# 1) 服务器 DB 安全备份（下载到本地，含 PG18 \restrict 包裹）
+SSHC "echo '$PASSWORD' | sudo -S docker exec aerospace-db \
+  pg_dump -U postgres -d aerospace --no-owner --clean --if-exists 2>/dev/null" > SQL/server_backup_20260726.sql
+
+# 2) rsync 上传（关键：--exclude='.env' 保生产配置；含新 dist；不含 node_modules/backend/dist/.git）
+rsync -az --exclude='.git' --exclude='node_modules' --exclude='.DS_Store' \
+  --exclude='.claude' --exclude='.kiro' --exclude='.playwright-mcp' \
+  --exclude='.env' --exclude='dev-dist' --exclude='backend/dist' \
+  -e "sshpass -p '$PASSWORD' ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null" \
+  /Users/foxai/Desktop/qifei/ $HOST:~/qifei/
+
+# 3) 重建 backend + frontend 镜像（backend 源码 COPY 进镜像，必须 --build）
+SSHC "cd /home/ubuntu/qifei && echo '$PASSWORD' | sudo -S docker compose build backend frontend"
+
+# 4) 只重建 backend/frontend 容器（--no-deps 不动 db/redis，规避坑 #4）
+SSHC "cd /home/ubuntu/qifei && echo '$PASSWORD' | sudo -S docker compose up -d --no-deps --force-recreate backend frontend"
+
+# 5) 验证
+curl -sf http://1.117.58.243/health
+SSHC "echo '$PASSWORD' | sudo -S docker ps --format '{{.Names}}\t{{.Status}}'"
+```
+
+**验证结果：**
+- 7 个容器全部 healthy（backend/frontend 重建后 `Up 44s (healthy)`；db/redis `Up 2 days`、airE `Up 2 months` 未受影响，证明 `--no-deps` 生效）。
+- `/health` 200（database + redis 均 healthy）。
+- **数据零丢失**：部署前后行数完全一致——users=3 / students=58 / exam_questions=173 / exam_results=350 / exam_categories=5 / exam_attempts=38 / orders=0。
+- 新代码已进运行容器：`aerospace-backend` 内 `src/utils/examQuestionSearch.ts` 存在、`admin.ts` 含 `buildExamQuestionSearchWhere`。
+- **搜索功能端到端验证**（管理员 token）：无关键词→173；`keyword=飞行`→88；`keyword=发动机`→21；乱码关键词→`[]`（空数组不报错）；101 字符→400；100 字符（边界）→200；未带 token→401（鉴权正常）。
+- 前端新产物已生效：`Admin-DGCoXKM_.js`（20207 B）经 nginx 返回 200，`index.html`→`index-4Q2ud5EP.js`→引用该新 chunk。
+
+**注意事项 / 踩坑：**
+
+- **管理员真实密码是 `admin`，非 `.env` 里的 `Admin@2026`。** admin 用户在很早的部署中由 bootstrap 创建（密码 `admin`），之后 `.env` 的 `DEFAULT_ADMIN_PASSWORD` 改成 `Admin@2026`，但 `ensureDefaultAdmin` 对已存在用户**跳过**（启动日志 `Admin user already exists, skipping bootstrap`），不会更新密码。本次端到端测试首次用 `Admin@2026` 登录返回 401，改用 `admin` 成功。**建议**：上线前在 DB 用 bcrypt 重置为强随机密码。
+- **新增坑 #8：SSH 密码含 `)` `{` `}` `?` 等元字符，跨 SSH+eval 嵌套引号会被 shell 误解析。** 早期 `eval "$SSHC '...'"` 写法因密码里的 `)` 报 `syntax error near unexpected token )`，且密集短连接偶发 `Permission denied (publickey,password)`（疑似 sshd/连接速率限制，等 10s+ 重试即恢复）。**解法**：放弃 `eval`/alias，用本地 `PASSWORD='nf27)hE{X?Pr'`（单引号）+ 远端 `echo '$PASSWORD' | sudo -S`（单引号包住本地展开后的字面量），sudo 用 `-S` 从 stdin 读密码（远端无 TTY）。
+- **PG18 `pg_dump` 现在输出 `\restrict <token> … \unrestrict <token>` 包裹**（dump 首尾各一行，token 为每次 dump 的随机串）。这是 PG18 的新安全特性，非泄漏、非损坏；用 PG18 `psql` 还原正常。本地核验该 dump 含 37 个 COPY 块、296 条 DDL、无密码泄漏。
+- **rsync 默认不删远端文件（无 `--delete`）**，历史 dist chunk（`Admin-Bw84IsZE.js`、`Admin-CA-KIp_j.js`、`Admin-DHYluztm.js`）残留在 `frontend/dist/assets/`，但 `index.html` 只引用新 chunk，旧 chunk 为无害死文件。如需清理可在 rsync 加 `--delete`（谨慎，会删服务器上本地已不存在的文件）。
+- backend 以 `npm run dev`（ts-node-dev）运行、源码 `COPY . .` 进镜像、**非卷挂载**——改后端必须 `--build` 重建镜像才生效，光重启容器不够。本次已 `docker compose build backend`。
+- 本次为**纯代码增量更新**，无 DB 结构变更、无数据迁移；服务中断 < 1 分钟（仅 backend/frontend 容器重建）。
 
 ### 2026-07-25: 增量部署「学员编号 + 批量导入」功能（保留服务器数据）
 
