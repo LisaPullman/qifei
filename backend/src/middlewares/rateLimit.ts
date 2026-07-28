@@ -144,6 +144,40 @@ export const authRateLimit = rateLimit({
   trustProxy: true
 });
 
+// 登录限流：本地校验、成本极低。单独窗口并放宽配额，
+// 避免与发验证码/注册共享配额，且防止共享公网 IP（校园/机构 NAT）下误伤学生。
+export const loginRateLimit = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  maxRequests: 30,
+  keyPrefix: 'auth-login',
+  trustProxy: true
+});
+
+// 考试学生登录限流：使用统一密码，无暴力破解风险，但存在整班集中同时登录的场景，
+// 配额需更宽松；独立窗口避免挤占其他 auth 接口。
+export const examLoginRateLimit = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  maxRequests: 100,
+  keyPrefix: 'auth-exam-login',
+  trustProxy: true
+});
+
+// 发送验证码限流：有短信成本、需防轰炸，相对严格；独立窗口避免连累登录。
+export const sendCodeRateLimit = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  maxRequests: 10,
+  keyPrefix: 'auth-sendcode',
+  trustProxy: true
+});
+
+// 注册限流：独立窗口。
+export const registerRateLimit = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  maxRequests: 20,
+  keyPrefix: 'auth-register',
+  trustProxy: true
+});
+
 export const generalRateLimit = rateLimit({
   windowMs: 60 * 1000, // 1 minute
   maxRequests: 100,

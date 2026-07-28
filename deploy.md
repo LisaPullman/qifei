@@ -1,6 +1,6 @@
 # 部署记录 (Qifei + AirE)
 
-最后更新: 2026-07-26
+最后更新: 2026-07-28
 服务器: 1.117.58.243 (Ubuntu Server 24.04 LTS)
 用户: `ubuntu`
 
@@ -389,6 +389,75 @@ curl -sf http://1.117.58.243:3000/health
 ---
 
 ## 更新记录
+
+### 2026-07-28: 修复学员集中登录 429 + 学员统一密码更换（纯后端增量，零数据丢失）
+
+**背景（线上故障）：**
+学员集中登录时报 `Too many requests. Please try again in 382 seconds.`（HTTP 429），整批学员无法登录。
+
+**根因：**
+1. `authRateLimit` 配置 `5 次/15 分钟`，且 `/login`（主）、`/send-code`、`/register`、`/exam-student/auth/login`（考试登录）**四个接口共用同一 `keyPrefix: 'auth'`**，共享同一个计数窗口，4 个接口瓜分 5 次配额。
+2. 限流维度是**公网 IP**（`trustProxy: true` 取 `X-Forwarded-For`）。培训/考试场景下学员共用同一出口 IP（校园/机构 NAT），5 次配额被全体学员共享 → 集中登录秒爆。
+
+**修复内容（仅后端 4 个文件）：**
+- `backend/src/middlewares/rateLimit.ts`：保留旧 `authRateLimit`，新增 4 个**独立 keyPrefix** 的限流器：
+
+  | 接口 | 限流器 | 配额（次/15min） | 说明 |
+  |------|--------|------|------|
+  | 考试登录 `/exam-student/auth/login` | `examLoginRateLimit` | 100 | 统一密码无爆破风险，容纳整班集中登录 |
+  | 主登录 `/login` | `loginRateLimit` | 30 | 本地校验成本低，防共享 IP 误伤 |
+  | 注册 `/register` | `registerRateLimit` | 20 | 独立窗口 |
+  | 发验证码 `/send-code` | `sendCodeRateLimit` | 10 | 有短信成本，相对严格防轰炸 |
+
+- `backend/src/routes/v1/auth.ts`：`/login`→`loginRateLimit`、`/send-code`→`sendCodeRateLimit`、`/register`→`registerRateLimit`。
+- `backend/src/routes/v1/examStudent.ts`：考试登录改用 `examLoginRateLimit`。
+- `backend/src/config/studentExam.ts`：学员统一密码 `ab123456` → **`qf123`**。
+
+**数据库处理：** 纯后端运行时逻辑改动，**无 prisma schema 变更、无数据迁移**；部署用 `--no-deps` 完全不触碰 db/redis 容器，数据零风险。仍按惯例 dump 一份 `SQL/server_backup_20260728.sql`（576 KB，37 个 COPY 块）作为安全网。
+
+**关键操作步骤（可复现）：**
+> 注：实际项目路径为 `/Users/foxai/Desktop/QF/qifei/`（历史记录中部分 `…/Desktop/qifei/` 为笔误）。
+
+```bash
+PASSWORD='nf27)hE{X?Pr'
+HOST=ubuntu@1.117.58.243
+SSHE() { sshpass -p "$PASSWORD" ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "$HOST" "$1"; }
+
+# 1) 服务器 DB 安全备份（无 schema 变更，纯安全网）
+SSHE "docker exec aerospace-db pg_dump -U postgres -d aerospace --no-owner --clean --if-exists" \
+  > SQL/server_backup_20260728.sql   # 576 KB / 37 COPY 块
+
+# 2) rsync 上传（关键：--exclude='.env' 保生产配置；不含 node_modules/backend/dist/.git/.claude）
+rsync -avz --exclude='.git' --exclude='node_modules' --exclude='.DS_Store' \
+  --exclude='.claude' --exclude='.kiro' --exclude='.playwright-mcp' \
+  --exclude='.env' --exclude='dev-dist' --exclude='backend/dist' \
+  -e "sshpass -p '$PASSWORD' ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null" \
+  /Users/foxai/Desktop/QF/qifei/ $HOST:~/qifei/
+
+# 3) 重建 backend 镜像（源码 COPY 进镜像，必须 --build）
+SSHE "cd /home/ubuntu/qifei && docker compose build backend"
+
+# 4) 只重建 backend 容器（--no-deps 不动 db/redis）
+SSHE "cd /home/ubuntu/qifei && docker compose up -d --no-deps --force-recreate backend"
+
+# 5) 验证
+curl -sf http://1.117.58.243/health
+SSHE "docker ps --format '{{.Names}}\t{{.Status}}' | grep aerospace-backend"
+# 登录测试：学号 123456 + qf123 → 200 + token；+ ab123456 → 401
+```
+
+**验证结果：**
+- `aerospace-backend` 重建后 `Up (healthy)`，db/redis 未受影响（`--no-deps` 生效）。
+- `/health` 200，database + redis 均 healthy。
+- 新代码已进运行容器：容器内 `studentExam.ts` 含 `qf123`，`rateLimit.ts` 含 `examLoginRateLimit`，`auth.ts` 含 `loginRateLimit`。
+- **端到端登录**（学号 `123456`）：`qf123` → **HTTP 200 + JWT token**；旧密码 `ab123456` → **HTTP 401**。多次请求未再触发 429，限流误伤问题已解决。
+
+**注意事项 / 踩坑：**
+- **学员统一密码已由 `ab123456` 改为 `qf123`**，需通知已注册学员使用新密码。密码硬编码在 `config/studentExam.ts`（未走环境变量），改密码需改源码并重新部署。
+- **限流计数存于 backend 进程内存（`Map`）**，重建容器即清空——本次重建同时解救了当时被锁的学员。
+- backend 以 `npm run dev`（ts-node-dev）运行、源码 `COPY . .` 进镜像、**无 `tsc` 编译步骤** → 改后端必须 `--build` 重建镜像；代码库中长期存在的 TypeScript 类型错误（`app.ts` / `middlewares/auth.ts` / `cache.ts` / 各 `validators`）因无 tsc 步骤 + `noEmitOnError` 未启用，不影响构建与运行。
+- rsync 顺带同步了一些前端 `src/` 文件（本地 mtime 较新），但**未重建前端镜像**，前端跑的是已有 dist，行为不变；若有前端改动需上线，需本地 `npm run build` 后再 `docker compose build/up frontend`。
+- 本次为**纯后端代码增量更新**，无 DB 结构变更；服务中断 < 1 分钟（仅 backend 容器重建）。
 
 ### 2026-07-26: 增量部署「管理员题库全库关键词搜索」功能（保留服务器数据，零丢失）
 

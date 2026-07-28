@@ -5,7 +5,7 @@ import redis from '../../config/redis';
 import env from '../../config/env';
 import { asyncHandler } from '../../utils/asyncHandler';
 import { HttpError } from '../../utils/errors';
-import { authRateLimit } from '../../middlewares/rateLimit';
+import { examLoginRateLimit } from '../../middlewares/rateLimit';
 import { studentOnly } from '../../middlewares/studentOnly';
 import { STUDENT_EXAM_PASSWORD } from '../../config/studentExam';
 
@@ -15,7 +15,7 @@ const shuffle = <T,>(items: T[]) => { const result = [...items]; for (let i = re
 const tokenPayload = (student: { id: number; name: string; studentNo: string | null }) => ({ studentId: student.id, name: student.name, studentNo: student.studentNo, role: 'STUDENT', type: 'exam-student' });
 const publicQuestion = (q: { id: number; questionText: string; optionA: string; optionB: string; optionC: string; explanation?: string | null; question_categories?: { id: number; name: string } | null }) => ({ id: q.id, questionText: q.questionText, options: shuffle([{ key: 'A', text: q.optionA }, { key: 'B', text: q.optionB }, { key: 'C', text: q.optionC }]), category: q.question_categories ? { id: q.question_categories.id, name: q.question_categories.name } : null, ...(q.explanation !== undefined ? { explanation: q.explanation } : {}) });
 
-router.post('/auth/login', authRateLimit, asyncHandler(async (req, res) => {
+router.post('/auth/login', examLoginRateLimit, asyncHandler(async (req, res) => {
   const studentNo = String(req.body?.studentNo || '').trim().toUpperCase();
   const password = String(req.body?.password || '');
   if (!studentNo || !password) throw new HttpError('学生 ID 和密码不能为空', 400);

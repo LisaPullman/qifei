@@ -1,7 +1,7 @@
 import { Router } from 'express';
 
 import { requireAuth } from '../../middlewares/auth';
-import { authRateLimit } from '../../middlewares/rateLimit';
+import { sendCodeRateLimit, registerRateLimit, loginRateLimit } from '../../middlewares/rateLimit';
 import { validate } from '../../middlewares/validate';
 import { asyncHandler } from '../../utils/asyncHandler';
 import {
@@ -24,7 +24,7 @@ const router = Router();
 
 router.post(
   '/send-code',
-  authRateLimit,
+  sendCodeRateLimit,
   validate(sendCodeSchema),
   asyncHandler(async (req, res) => {
     const result = await sendCode(req.body.phone);
@@ -34,7 +34,7 @@ router.post(
 
 router.post(
   '/register',
-  authRateLimit,
+  registerRateLimit,
   validate(registerSchema),
   asyncHandler(async (req, res) => {
     const result = await registerUser(req.body);
@@ -44,7 +44,7 @@ router.post(
 
 router.post(
   '/login',
-  authRateLimit,
+  loginRateLimit,
   validate(loginSchema),
   asyncHandler(async (req, res) => {
     const result = await loginUser(req.body);
