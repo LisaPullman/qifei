@@ -1,5 +1,6 @@
 import { Suspense, useEffect, lazy, type ReactNode } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { App as AntdApp, ConfigProvider, theme as antdTheme } from 'antd';
 import ErrorBoundary from './components/ErrorBoundary';
 import { ToastProvider } from './components/Toast';
 import Header from './components/Header';
@@ -47,6 +48,10 @@ const Games = lazy(() => import('./pages/Games'));
 const Admin = lazy(() => import('./pages/Admin'));
 const AdminPilots = lazy(() => import('./pages/AdminPilots'));
 const AdminLogin = lazy(() => import('./pages/AdminLogin'));
+// 赛事报名模块（V1）：领队三页
+const EventRegistrationCreate = lazy(() => import('./pages/EventRegistrationCreate'));
+const EventRegistrationLogin = lazy(() => import('./pages/EventRegistrationLogin'));
+const EventRegistrationEdit = lazy(() => import('./pages/EventRegistrationEdit'));
 const SearchPage = lazy(() => import('./pages/Search'));
 const NotFound = lazy(() => import('./pages/NotFound'));
 const ExamStudentLogin = lazy(() => import('./pages/ExamStudent/Login'));
@@ -57,6 +62,25 @@ const WrongQuestions = lazy(() => import('./pages/ExamStudent/WrongQuestions'));
 const Leaderboard = lazy(() => import('./pages/ExamStudent/Leaderboard'));
 const ExamCenterLogin = lazy(() => import('./pages/ExamCenterLogin'));
 import './styles/global.css';
+
+// 赛事报名模块的 antd 暗色主题（Drawer/Select/Modal 与站点深色风格一致）
+const eventAntdTheme = {
+  algorithm: antdTheme.darkAlgorithm,
+  token: {
+    colorPrimary: '#38bdf8',
+    colorBgContainer: 'rgba(255,255,255,0.06)',
+    colorBgElevated: '#161b2e',
+    borderRadius: 14,
+    fontFamily: 'inherit',
+  },
+};
+
+/** 赛事报名相关页面统一包装：antd 暗色主题 + App 上下文（message/modal） */
+const EventAntdProvider = ({ children }: { children: ReactNode }) => (
+  <ConfigProvider theme={eventAntdTheme}>
+    <AntdApp>{children}</AntdApp>
+  </ConfigProvider>
+);
 
 // 滚动显示动画 hook
 const useScrollReveal = () => {
@@ -135,6 +159,10 @@ function AppShell() {
                     <Route path="/science/:id" element={<ScienceDetail />} />
                     <Route path="/competitions" element={<Competitions />} />
                     <Route path="/competitions/:id" element={<CompetitionDetail />} />
+                    {/* 赛事报名模块（V1）：AntdApp 提供 message/modal 上下文 */}
+                    <Route path="/event-registration/create" element={<EventAntdProvider><EventRegistrationCreate /></EventAntdProvider>} />
+                    <Route path="/event-registration/login" element={<EventAntdProvider><EventRegistrationLogin /></EventAntdProvider>} />
+                    <Route path="/event-registration/edit/:code" element={<EventAntdProvider><EventRegistrationEdit /></EventAntdProvider>} />
                     <Route path="/shop" element={<Shop />} />
                     <Route path="/qifeibao" element={<Qifeibao />} />
                     <Route path="/exams" element={<OnlineExams />} />
@@ -150,7 +178,9 @@ function AppShell() {
                       path="/admin"
                       element={
                         <ProtectedRoute requireAdmin>
-                          <Admin />
+                          <EventAntdProvider>
+                            <Admin />
+                          </EventAntdProvider>
                         </ProtectedRoute>
                       }
                     />
@@ -187,15 +217,15 @@ function AppShell() {
 
 function App() {
   return (
-    <ErrorBoundary>
-      <LanguageProvider>
-        <ToastProvider>
+    <LanguageProvider>
+      <ToastProvider>
+        <ErrorBoundary>
           <Router>
             <AppShell />
           </Router>
-        </ToastProvider>
-      </LanguageProvider>
-    </ErrorBoundary>
+        </ErrorBoundary>
+      </ToastProvider>
+    </LanguageProvider>
   );
 }
 

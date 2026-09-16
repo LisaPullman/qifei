@@ -81,7 +81,7 @@ model ExamQuestion {
   updatedAt           DateTime             @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   question_categories question_categories? @relation(fields: [category_id], references: [id], onUpdate: NoAction)
   results             ExamResult[]
-  wrongQuestions     WrongQuestion[]
+  wrongQuestions      WrongQuestion[]
 
   @@index([isActive])
   @@index([category_id])
@@ -112,23 +112,23 @@ model Exam {
 }
 
 model ExamAttempt {
-  id                     Int                      @id @default(autoincrement())
-  studentId              Int?                     @map("student_id")
-  examId                 Int?                     @map("exam_id")
-  studentName            String                   @map("student_name")
-  startedAt              DateTime                 @default(now()) @map("started_at") @db.Timestamptz(6)
-  submittedAt            DateTime?                @map("submitted_at") @db.Timestamptz(6)
-  score                  Int?
-  totalScore             Int?                     @map("total_score")
-  passed                 Boolean?
-  questionIds            Json                     @map("question_ids")
-  answers                Json?
-  durationSeconds        Int?                     @map("duration_seconds")
-  status                 ExamAttemptStatus        @default(IN_PROGRESS)
-  exam                   Exam?                    @relation(fields: [examId], references: [id], onUpdate: NoAction)
-  student                Student?                 @relation(fields: [studentId], references: [id], onUpdate: NoAction)
-  results                ExamResult[]
-  suspiciousEvents        ExamSuspiciousEvent[]
+  id               Int                   @id @default(autoincrement())
+  studentId        Int?                  @map("student_id")
+  examId           Int?                  @map("exam_id")
+  studentName      String                @map("student_name")
+  startedAt        DateTime              @default(now()) @map("started_at") @db.Timestamptz(6)
+  submittedAt      DateTime?             @map("submitted_at") @db.Timestamptz(6)
+  score            Int?
+  totalScore       Int?                  @map("total_score")
+  passed           Boolean?
+  questionIds      Json                  @map("question_ids")
+  answers          Json?
+  durationSeconds  Int?                  @map("duration_seconds")
+  status           ExamAttemptStatus     @default(IN_PROGRESS)
+  exam             Exam?                 @relation(fields: [examId], references: [id], onUpdate: NoAction)
+  student          Student?              @relation(fields: [studentId], references: [id], onUpdate: NoAction)
+  results          ExamResult[]
+  suspiciousEvents ExamSuspiciousEvent[]
 
   @@index([studentId])
   @@index([examId])
@@ -574,14 +574,14 @@ model training_records {
 }
 
 model ExamSuspiciousEvent {
-  id            Int         @id @default(autoincrement())
-  attemptId     Int         @map("attempt_id")
-  studentId     Int         @map("student_id")
-  eventType     String      @map("event_type")
-  payload       Json?
-  occurredAt    DateTime    @default(now()) @map("occurred_at") @db.Timestamptz(6)
-  attempt       ExamAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  student       Student     @relation(fields: [studentId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  id         Int         @id @default(autoincrement())
+  attemptId  Int         @map("attempt_id")
+  studentId  Int         @map("student_id")
+  eventType  String      @map("event_type")
+  payload    Json?
+  occurredAt DateTime    @default(now()) @map("occurred_at") @db.Timestamptz(6)
+  attempt    ExamAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  student    Student     @relation(fields: [studentId], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@index([attemptId], map: "exam_suspicious_events_attempt_idx")
   @@index([studentId, occurredAt], map: "exam_suspicious_events_student_occurred_idx")
@@ -741,4 +741,238 @@ enum ScienceCategory {
   DEFENSE
   AEROSPACE
   CHALLENGE
+}
+
+// ============================================================
+// 赛事报名模块 (V1) — 参赛单位报名
+// 与现有 competitions 表完全独立（无外键关联）
+// ============================================================
+
+enum EventStatus {
+  DRAFT // 草稿,前台不可见
+  OPEN // 报名中
+  CLOSED // 报名关闭,仅可查看
+  ARCHIVED // 归档
+}
+
+enum EventTeamStatus {
+  DRAFT // 未提交
+  SUBMITTED // 待审核
+  APPROVED // 审核通过
+  REJECTED // 驳回
+}
+
+enum EventMemberGender {
+  MALE
+  FEMALE
+}
+
+enum EventSchoolSegment {
+  PRIMARY // 小学
+  JUNIOR // 初中
+  SENIOR // 高中
+}
+
+enum EventSubjectCategory {
+  TECH // 技术类
+  CULTURAL // 文化类
+}
+
+enum EventAttachmentType {
+  SAFETY_COMMITMENT // 参赛安全承诺书
+  INSURANCE // 赛事保险单
+  SUMMARY // 报名信息汇总表
+  OTHER // 其他
+}
+
+enum EventAuditAction {
+  TEAM_CREATED
+  TEAM_UPDATED
+  MEMBER_CREATED
+  MEMBER_UPDATED
+  MEMBER_DELETED
+  SUBJECT_ATTACHED
+  SUBJECT_REMOVED
+  INSTRUCTOR_CREATED
+  INSTRUCTOR_UPDATED
+  ATTACHMENT_UPLOADED
+  ATTACHMENT_REPLACED
+  ATTACHMENT_DELETED
+  STATUS_CHANGED
+  TEAM_ID_RESET
+  EXPORT_REQUESTED
+}
+
+model EventCompetition {
+  id          Int             @id @default(autoincrement())
+  title       String // 赛事名称
+  year        Int // 举办年份,冗余便于检索
+  description String?
+  startDate   DateTime        @map("start_date") // 报名开放
+  endDate     DateTime        @map("end_date") // 报名截止
+  eventDate   DateTime        @map("event_date") // 比赛日
+  location    String // 举办地点
+  status      EventStatus     @default(DRAFT)
+  createdAt   DateTime        @default(now()) @map("created_at")
+  updatedAt   DateTime        @updatedAt @map("updated_at")
+  ageGroups   EventAgeGroup[]
+  subjects    EventSubject[]
+  teams       EventTeam[]
+
+  @@index([status, endDate])
+  @@index([year])
+  @@map("event_competitions")
+}
+
+model EventAgeGroup {
+  id        Int                @id @default(autoincrement())
+  eventId   Int                @map("event_id")
+  code      String // PRIMARY_M_U8_A 等
+  name      String // 中文展示名
+  segment   EventSchoolSegment
+  gender    EventMemberGender? // null=不限 (初中/高中)
+  sortOrder Int                @default(0) @map("sort_order")
+  event     EventCompetition   @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  members   EventTeamMember[]
+
+  @@unique([eventId, code])
+  @@index([eventId, sortOrder])
+  @@map("event_age_groups")
+}
+
+model EventSubject {
+  id              Int                      @id @default(autoincrement())
+  eventId         Int                      @map("event_id")
+  code            String // FLYING_REDBULL_LANGLEY 等
+  name            String // 中文展示名
+  category        EventSubjectCategory
+  allowedSegments EventSchoolSegment[] // PostgreSQL array
+  isCulturalAllow Boolean                  @default(true) @map("is_cultural_allow")
+  sortOrder       Int                      @default(0) @map("sort_order")
+  event           EventCompetition         @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  memberSubjects  EventTeamMemberSubject[]
+
+  @@unique([eventId, code])
+  @@index([eventId, sortOrder])
+  @@map("event_subjects")
+}
+
+model EventTeam {
+  id            Int               @id @default(autoincrement())
+  eventId       Int               @map("event_id")
+  // 6 位随机数字,唯一索引
+  teamCode      String            @unique @map("team_code") @db.Char(6)
+  // 用于前端乐观锁
+  version       Int               @default(0)
+  fullName      String            @map("full_name") // 参赛单位完整全称
+  shortName     String?           @map("short_name") // 可选简称
+  leaderName    String            @map("leader_name")
+  leaderPhone   String            @map("leader_phone")
+  leaderEmail   String?           @map("leader_email")
+  status        EventTeamStatus   @default(DRAFT)
+  rejectionNote String?           @map("rejection_note") // 驳回备注
+  submittedAt   DateTime?         @map("submitted_at")
+  reviewedAt    DateTime?         @map("reviewed_at")
+  reviewedBy    Int?              @map("reviewed_by") // 管理员 user.id
+  ipHistory     Json              @default("[]") @map("ip_history")
+  createdAt     DateTime          @default(now()) @map("created_at")
+  updatedAt     DateTime          @updatedAt @map("updated_at")
+  event         EventCompetition  @relation(fields: [eventId], references: [id])
+  members       EventTeamMember[]
+  instructors   EventInstructor[]
+  attachments   EventAttachment[]
+  auditLogs     EventAuditLog[]
+
+  @@index([eventId, status])
+  @@index([status, submittedAt])
+  @@map("event_teams")
+}
+
+model EventTeamMember {
+  id                Int                      @id @default(autoincrement())
+  teamId            Int                      @map("team_id")
+  // 学员信息
+  name              String
+  studentNo         String?                  @map("student_no") // 学员 ID 号
+  idNumberEncrypted String?                  @map("id_number_encrypted") // AES-256-GCM 密文 (base64)
+  idNumberLast4     String?                  @map("id_number_last4") // 用于列表脱敏显示
+  idNumberHash      String?                  @map("id_number_hash") // HMAC-SHA256 指纹，用于去重索引（密文 IV 随机，唯一索引无效）
+  phone             String?
+  ageGroupId        Int                      @map("age_group_id")
+  // 教官绑定 (每个学员独立)
+  instructorId      Int?                     @map("instructor_id")
+  sortOrder         Int                      @default(0) @map("sort_order")
+  createdAt         DateTime                 @default(now()) @map("created_at")
+  updatedAt         DateTime                 @updatedAt @map("updated_at")
+  team              EventTeam                @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  ageGroup          EventAgeGroup            @relation(fields: [ageGroupId], references: [id])
+  instructor        EventInstructor?         @relation(fields: [instructorId], references: [id])
+  subjects          EventTeamMemberSubject[]
+
+  @@unique([teamId, idNumberHash], map: "event_team_members_team_id_id_number_hash_key")
+  @@index([teamId])
+  @@index([instructorId])
+  @@map("event_team_members")
+}
+
+model EventTeamMemberSubject {
+  id        Int             @id @default(autoincrement())
+  memberId  Int             @map("member_id")
+  subjectId Int             @map("subject_id")
+  member    EventTeamMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  subject   EventSubject    @relation(fields: [subjectId], references: [id])
+
+  @@unique([memberId, subjectId])
+  @@map("event_team_member_subjects")
+}
+
+model EventInstructor {
+  id                Int               @id @default(autoincrement())
+  teamId            Int               @map("team_id")
+  name              String
+  instructorNo      String?           @map("instructor_no") // 教官 ID 号
+  idNumberEncrypted String?           @map("id_number_encrypted")
+  idNumberLast4     String?           @map("id_number_last4")
+  idNumberHash      String?           @map("id_number_hash") // HMAC-SHA256 指纹，用于去重索引
+  phone             String?
+  createdAt         DateTime          @default(now()) @map("created_at")
+  updatedAt         DateTime          @updatedAt @map("updated_at")
+  team              EventTeam         @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  members           EventTeamMember[]
+
+  @@unique([teamId, idNumberHash], map: "event_instructors_team_id_id_number_hash_key")
+  @@index([teamId])
+  @@map("event_instructors")
+}
+
+model EventAttachment {
+  id         Int                 @id @default(autoincrement())
+  teamId     Int                 @map("team_id")
+  type       EventAttachmentType
+  filename   String // 原始文件名
+  storageKey String              @map("storage_key") // uploads/event-attachments/<hash>.pdf
+  mimeType   String              @map("mime_type")
+  sizeBytes  Int                 @map("size_bytes")
+  uploadedIp String?             @map("uploaded_ip")
+  uploadedUa String?             @map("uploaded_ua")
+  createdAt  DateTime            @default(now()) @map("created_at")
+  team       EventTeam           @relation(fields: [teamId], references: [id], onDelete: Cascade)
+
+  @@index([teamId, type])
+  @@map("event_attachments")
+}
+
+model EventAuditLog {
+  id         Int              @id @default(autoincrement())
+  teamId     Int              @map("team_id")
+  action     EventAuditAction
+  actorType  String           @map("actor_type") // TEAM_LEADER / ADMIN / SYSTEM
+  actorLabel String           @map("actor_label") // 领队手机号/IP 或 管理员姓名
+  payload    Json // 变更前后 diff
+  createdAt  DateTime         @default(now()) @map("created_at")
+  team       EventTeam        @relation(fields: [teamId], references: [id], onDelete: Cascade)
+
+  @@index([teamId, createdAt])
+  @@index([action, createdAt])
+  @@map("event_audit_logs")
 }

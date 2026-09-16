@@ -9,8 +9,11 @@ export const validate = (schema: ZodSchema, where: 'body' | 'query' | 'params' =
       const parsed = schema.parse(req[where]);
       // 把校验/转换后的值（例如 .transform(Number)）写回，供后续 handler 使用
       if (where === 'params') req.params = parsed as any;
-      else if (where === 'query') req.query = parsed as any;
-      else req.body = parsed;
+      else if (where === 'query') {
+        // Express 5 的 req.query 是 getter-only 且每次访问返回新对象，
+        // 无法写回；校验后的值挂到 req.validatedQuery，handler 优先读取它。
+        (req as any).validatedQuery = parsed;
+      } else req.body = parsed;
       next();
     } catch (error) {
       if (error instanceof ZodError) {

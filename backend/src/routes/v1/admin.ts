@@ -10,6 +10,7 @@ import {
   buildExamQuestionSearchWhere,
   normalizeExamQuestionKeyword,
 } from '../../utils/examQuestionSearch';
+import eventAdminRouter from './admin/event';
 
 const router = Router();
 
@@ -496,5 +497,11 @@ router.delete(
     res.json({ success: true });
   })
 );
+
+// ============================================================
+// 赛事报名模块后台管理（/admin/event/*）
+// 继承本文件顶部的 requireAuth + requireAdmin
+// ============================================================
+router.use('/event', eventAdminRouter);
 
 export default router;

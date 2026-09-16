@@ -8,6 +8,12 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
+      // 坏包事故（2026-09-15，deploy.md 坑 #10）后启用：新 SW 立即接管，
+      // 避免旧 SW 卡在 waiting 状态、用户反复刷新仍拿到坏缓存包。
+      workbox: {
+        skipWaiting: true,
+        clientsClaim: true,
+      },
       includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'mask-icon.svg', 'LOGO.png'],
       manifest: {
         name: '起飞航空航天培训平台 - Qifei',

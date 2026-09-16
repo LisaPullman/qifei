@@ -54,7 +54,10 @@ services:
       DEFAULT_ADMIN_PASSWORD: ${DEFAULT_ADMIN_PASSWORD}
       REDIS_URL: redis://:${REDIS_PASSWORD:-Redis@2026Secure}@redis:6379
       NODE_ENV: ${NODE_ENV:-production}
-      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:8080}
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:8080,http://127.0.0.1:8080}
+      # 赛事报名模块：身份证 AES-256-GCM 加密密钥（必须与迁移时使用的密钥一致，
+      # 否则历史密文无法解密；生产环境务必显式设置）
+      EVENT_REGISTRATION_ENCRYPTION_KEY: ${EVENT_REGISTRATION_ENCRYPTION_KEY}
     depends_on:
       db:
         condition: service_healthy

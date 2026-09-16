@@ -169,7 +169,10 @@
       "Read(//tmp/**)",
       "Bash(grep -viE \"^\\\\s*$|writing image|naming to|=>|#[0-9]\")",
       "Bash(grep -vE \"^\\\\s*//|^\\\\s*$\")",
-      "Bash(grep -nA20 \"^model User \" prisma/schema.prisma)"
+      "Bash(grep -nA20 \"^model User \" prisma/schema.prisma)",
+      "Bash(redis-cli -p 6379 ping)",
+      "Bash(PGPASSWORD=postgres psql -h localhost -p 5432 -U postgres -d aerospace -c \"SELECT count\\(*\\) FROM \\\\\"User\\\\\";\" 2>&1; PGPASSWORD=postgres psql -h localhost -p 5432 -U postgres -d aerospace -c \"\\\\dt\" 2>&1 | head -50)",
+      "Bash(git -C /Users/foxai/Desktop/qifei status --short)"
     ]
   },
   "enabledMcpjsonServers": [

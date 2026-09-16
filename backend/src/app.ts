@@ -12,6 +12,12 @@ import apiRoutes from './routes';
 
 const app = express();
 
+// 信任代理：Nginx 在前面。设置为 'loopback, linklocal, uniquelocal' 表示
+// 仅在反向代理运行在本机或私有网络时信任 X-Forwarded-For。
+// 未设置的话 req.ip 始终是连接 IP，伪造头失效——但跨服务转发会丢失真实 IP。
+// 生产推荐这里按实际部署调整（如 '1' 表示信任第一跳）。
+app.set('trust proxy', env.nodeEnv === 'production' ? 'loopback, linklocal, uniquelocal' : false);
+
 app.use(helmet({
   contentSecurityPolicy: env.nodeEnv === 'production' ? undefined : false,
   hsts: env.nodeEnv === 'production' ? undefined : false,
@@ -20,7 +26,9 @@ app.use(helmet({
 app.use(cors({
   origin: env.nodeEnv === 'production'
     ? env.corsOrigin.split(',').map(origin => origin.trim())
-    : ['http://localhost:5173', 'http://localhost:8080', 'http://localhost:3000'],
+    // 本地开发：同时放行 localhost 与 127.0.0.1（浏览器视为不同 Origin）
+    : ['http://localhost:5173', 'http://localhost:8080', 'http://localhost:3000',
+       'http://127.0.0.1:5173', 'http://127.0.0.1:8080', 'http://127.0.0.1:3000'],
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization', 'X-Request-ID'],
@@ -36,6 +44,13 @@ app.use((req, res, next) => {
 app.use(express.json({ limit: '2mb' }));
 // 静态上传目录：SVG 可能内嵌脚本，强制作为附件下载并加 nosniff，避免存储型 XSS；
 // 路径解析以 process.cwd() 为基准（Docker 内为 /app，与上传目录一致）。
+// 赛事报名模块的附件（可能含 PII）不走静态服务——只能走 /event-registration/.../download 鉴权后下载。
+app.use('/uploads', (req, res, next) => {
+  if (req.path.startsWith('/event-attachments/')) {
+    return res.status(403).json({ success: false, error: { message: '该资源需鉴权后下载' } });
+  }
+  next();
+});
 app.use('/uploads', express.static('uploads', {
   setHeaders: (res, filePath) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');

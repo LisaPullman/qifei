@@ -1,10 +1,21 @@
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent } from 'react';
 import { LogOut, RefreshCw, Plus, Edit3, Trash2, X, Upload, ImageIcon, Loader2, Download, FileSpreadsheet, Search } from 'lucide-react';
+import { App as AntApp } from 'antd';
 
 import { api } from '../services/api';
 import { useAuth } from '../hooks/useAuth';
 import { useAppSelector } from '../hooks/useStore';
 import { uploadStudentPhoto } from '../services/upload';
+import EventCompetitions from './admin/EventCompetitions';
+import EventTeams from './admin/EventTeams';
+import EventAudit from './admin/EventAudit';
+
+/** 赛事报名模块子菜单（spec 11.1）：三个独立管理页面 */
+const EVENT_SUBMENU = [
+  { key: 'event-competitions', label: '赛事配置' },
+  { key: 'event-teams', label: '参赛单位' },
+  { key: 'event-audit', label: '审计日志' },
+] as const;
 
 
 type FieldType = 'text' | 'number' | 'textarea' | 'select' | 'date' | 'datetime' | 'checkbox' | 'json' | 'image';
@@ -185,6 +196,7 @@ const Admin = () => {
   ], []);
 
   const [active, setActive] = useState(entities[0]);
+  const [activeEventPage, setActiveEventPage] = useState<string | null>(null);
   const [rows, setRows] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -217,8 +229,8 @@ const Admin = () => {
   }, [active.endpoint, active.key, appliedQuestionKeyword]);
 
   useEffect(() => {
-    loadData();
-  }, [loadData]);
+    if (!activeEventPage) loadData();
+  }, [loadData, activeEventPage]);
 
   const handleQuestionSearch = useCallback(() => {
     setAppliedQuestionKeyword(questionKeyword.trim());
@@ -399,17 +411,37 @@ const Admin = () => {
           {entities.map((item) => (
             <button
               key={item.key}
-              onClick={() => setActive(item)}
+              onClick={() => { setActive(item); setActiveEventPage(null); }}
               className={`w-full text-left px-4 py-3 rounded-xl mb-2 transition-colors ${
-                active.key === item.key ? 'bg-cyan-400/20 text-cyan-200' : 'hover:bg-white/10 text-gray-300'
+                active.key === item.key && !activeEventPage ? 'bg-cyan-400/20 text-cyan-200' : 'hover:bg-white/10 text-gray-300'
               }`}
             >
               {item.label}
             </button>
           ))}
+
+          <div className="mt-4 pt-4 border-t border-white/10">
+            <p className="px-4 pb-2 text-xs text-gray-500">赛事报名</p>
+            {EVENT_SUBMENU.map((item) => (
+              <button
+                key={item.key}
+                onClick={() => { setActiveEventPage(item.key); setActive(entities[0]); }}
+                className={`w-full text-left px-4 py-3 rounded-xl mb-2 transition-colors ${
+                  activeEventPage === item.key ? 'bg-purple-400/20 text-purple-200' : 'hover:bg-white/10 text-gray-300'
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
         </aside>
 
         <section className="bg-white/5 rounded-2xl p-6">
+          {activeEventPage === 'event-competitions' && <EventCompetitions />}
+          {activeEventPage === 'event-teams' && <EventTeams />}
+          {activeEventPage === 'event-audit' && <EventAudit />}
+          {!activeEventPage && (
+          <>
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-lg font-semibold">{active.label}</h2>
             <div className="flex flex-wrap items-center justify-end gap-2">
@@ -572,6 +604,8 @@ const Admin = () => {
               </tbody>
             </table>
           </div>
+          </>
+          )}
         </section>
       </div>
 

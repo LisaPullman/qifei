@@ -198,3 +198,31 @@ export const strictRateLimit = rateLimit({
   keyPrefix: 'strict',
   trustProxy: true
 });
+
+// ============================================================
+// 赛事报名模块限频（spec 6.2 / 6.5）
+// ============================================================
+
+// 赛事报名通用窗口：200 r/15 min per IP
+export const eventApiRateLimit = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  maxRequests: 200,
+  keyPrefix: 'event-api',
+  trustProxy: true
+});
+
+// 创建参赛单位：5 r/h per IP
+export const eventTeamCreateRateLimit = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  maxRequests: 5,
+  keyPrefix: 'event-team-create',
+  trustProxy: true
+});
+
+// 领队重置 ID：3 r/h per IP
+export const eventResetCodeRateLimit = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  maxRequests: 3,
+  keyPrefix: 'event-reset-code',
+  trustProxy: true
+});

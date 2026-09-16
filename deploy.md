@@ -1,8 +1,9 @@
 # 部署记录 (Qifei + AirE)
 
-最后更新: 2026-07-28
+最后更新: 2026-09-15
 服务器: 1.117.58.243 (Ubuntu Server 24.04 LTS)
 用户: `ubuntu`
+主域名: `jsqfhk.com` / `www.jsqfhk.com`（HTTPS，Let's Encrypt；`en.jsqfhk.com` 预留给 airE，证书待 DNS 生效后补签）
 
 ## SSH 登录方式
 
@@ -37,9 +38,13 @@ ssh ubuntu@1.117.58.243 "echo ok"
 
 | 服务 | 入口 | 说明 |
 |------|------|------|
-| Qifei 前端 | http://1.117.58.243 (port 80) | 起飞航空主平台 |
-| Qifei 后端 API | http://1.117.58.243/api/v1 | Express + Prisma |
+| Qifei 前端 | https://jsqfhk.com (port 443) | 起飞航空主平台（主入口，HTTPS） |
+| Qifei 前端(兜底) | http://1.117.58.243 (port 80) | IP 直连保留原 http 行为 |
+| Qifei 后端 API | https://jsqfhk.com/api/v1 | Express + Prisma |
 | Qifei Health | http://1.117.58.243/health | db + redis 状态检查 |
+| 赛事报名前台 | https://jsqfhk.com/event-registration/create | 领队报名/登录/编辑三页 |
+| 赛事报名前台 API | /api/v1/event-registration/* | nginx 单独限速 10r/m + burst 20 |
+| 赛事报名后台 API | /api/v1/admin/event/* | 管理员 JWT，限速 burst 40 |
 | AirE 前端 | http://1.117.58.243:3000 (port 3000) | 航空英语学习平台 |
 | AirE 后端 API | http://1.117.58.243:3000/api | Express + PostgreSQL |
 | AirE Health | http://1.117.58.243:3000/health | 后端健康检查 |
@@ -68,7 +73,7 @@ ssh ubuntu@1.117.58.243 "echo ok"
 ```
 - **宿主机 Nginx**: apt 安装，配置 `/etc/nginx/sites-available/qifei`
 
-## 当前容器清单（2026-05-19）
+## 当前容器清单（2026-09-15 核对）
 
 | 容器名 | 镜像 | 公开端口 | 归属 |
 |--------|------|----------|------|
@@ -164,7 +169,7 @@ rsync -avz --exclude='.git' --exclude='node_modules' --exclude='.DS_Store' --exc
 
 ### 3) 配置环境变量
 
-qifei `.env`（服务器 `/home/ubuntu/qifei/.env`）：
+qifei `.env`（服务器 `/home/ubuntu/qifei/.env`，2026-09-15 实际内容）：
 ```
 POSTGRES_PASSWORD=Qifei2026Secure
 POSTGRES_PORT=5432
@@ -176,14 +181,17 @@ JWT_SECRET=qifei_jwt_secret_2026_production_key
 JWT_REFRESH_SECRET=qifei_refresh_secret_2026_production_key
 TOKEN_EXPIRES_IN=15m
 REFRESH_TOKEN_EXPIRES_IN=7d
-CORS_ORIGIN=http://1.117.58.243,http://1.117.58.243:8080
+CORS_ORIGIN=https://jsqfhk.com,https://www.jsqfhk.com,http://1.117.58.243
 DEFAULT_ADMIN_PHONE=admin
 DEFAULT_ADMIN_PASSWORD=Admin@2026
 FRONTEND_PORT=8080
-VITE_API_BASE_URL=http://1.117.58.243/api/v1
+VITE_API_BASE_URL=https://jsqfhk.com/api/v1
 NGINX_PORT=80
 NGINX_SSL_PORT=443
+EVENT_REGISTRATION_ENCRYPTION_KEY=wW1tiAyDzo7rLGyiMSHqeoik7AUa14f5J/KX9vRZrio=
 ```
+
+> ⚠️ **EVENT_REGISTRATION_ENCRYPTION_KEY 是赛事报名身份证 AES-256-GCM 加密密钥（2026-09-15 生成）**，必须与写入数据时保持一致，丢失/更换会导致历史密文无法解密。后端生产模式（`NODE_ENV=production`）下缺失该变量会**启动即崩溃**。
 
 > **注意**: POSTGRES_PASSWORD 不要包含 `@` 等特殊字符，会导致 DATABASE_URL 解析错误。
 
@@ -231,15 +239,60 @@ curl -sf http://1.117.58.243:3000/health
 
 ---
 
-## 宿主机 Nginx 配置（/etc/nginx/sites-available/qifei）
+## 宿主机 Nginx 配置（/etc/nginx/sites-available/qifei，2026-09-15 实际内容）
+
+> 结构：① 域名 80 跳 HTTPS ｜ ② IP:80 兜底（qifei）｜ ③ airE:3000 ｜ ④ HTTPS qifei 主站 ｜ ⑤ HTTPS en.jsqfhk.com（airE，待补签证书）。
+> 赛事报名路由（2026-09-15 新增）：②④ 两块中 `/api/v1/event-registration/`（burst 20）与 `/api/v1/admin/event/`（burst 40）单独限速 10r/m；上传限制 15M。备份：`/etc/nginx/sites-available/qifei.bak-20260915`。
 
 ```nginx
-# Qifei - port 80 reverse proxy to backend API (4000) and frontend (8080)
+# ── 赛事报名模块限速区：每 IP 10 r/m（spec 6.2 三重防护的第一层）──
+# http 上下文声明一次，下方 ②(IP:80) 与 ④(HTTPS jsqfhk.com) 两个 qifei server 块共用
+limit_req_zone $binary_remote_addr zone=event_reg:10m rate=10r/m;
+
+# ── ① 域名 80:ACME 验证 + 跳 HTTPS ──
 server {
     listen 80;
+    server_name jsqfhk.com www.jsqfhk.com en.jsqfhk.com;
+
+    location ^~ /.well-known/acme-challenge/ {
+        root /var/www/html;
+    }
+
+    location / {
+        return 301 https://$host$request_uri;
+    }
+}
+
+# ── ② IP 直连 80 兜底(保留原 http 行为) ──
+server {
+    listen 80 default_server;
     server_name _;
 
-    # API reverse proxy to backend
+    # 附件上传（赛事报名承诺书等，单文件 ≤10MB，留 15M 头部余量）
+    client_max_body_size 15M;
+    client_body_timeout 120s;
+    proxy_read_timeout 300s;
+    proxy_send_timeout 300s;
+
+    # 赛事报名前台 API（领队 6 位 ID 弱凭证，单独限速 + burst）
+    location /api/v1/event-registration/ {
+        limit_req zone=event_reg burst=20 nodelay;
+        proxy_pass http://127.0.0.1:4000/api/v1/event-registration/;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    # 赛事报名后台 API（管理员 JWT，限速适当放宽）
+    location /api/v1/admin/event/ {
+        limit_req zone=event_reg burst=40 nodelay;
+        proxy_pass http://127.0.0.1:4000/api/v1/admin/event/;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    }
+
     location /api/ {
         proxy_pass http://127.0.0.1:4000/api/;
         proxy_set_header Host $host;
@@ -248,14 +301,12 @@ server {
         proxy_set_header X-Forwarded-Proto $scheme;
     }
 
-    # Health check
     location ~ ^/(health|ready|live)$ {
         proxy_pass http://127.0.0.1:4000;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
     }
 
-    # Frontend
     location / {
         proxy_pass http://127.0.0.1:8080;
         proxy_set_header Host $host;
@@ -265,12 +316,11 @@ server {
     }
 }
 
-# AirE - port 3000
+# ── ③ 保留 3000 端口(airE http 兜底,原样) ──
 server {
     listen 3000;
     server_name _;
 
-    # AirE backend API
     location /api/ {
         proxy_pass http://127.0.0.1:3001/api/;
         proxy_set_header Host $host;
@@ -280,13 +330,111 @@ server {
         proxy_read_timeout 60s;
     }
 
-    # AirE health check
     location /health {
         proxy_pass http://127.0.0.1:3001/health;
         proxy_set_header Host $host;
     }
 
-    # AirE frontend
+    location / {
+        proxy_pass http://127.0.0.1:8082;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
+
+# ── ④ HTTPS: qifei 主站 ──
+server {
+    listen 443 ssl http2;
+    server_name jsqfhk.com www.jsqfhk.com;
+
+    ssl_certificate     /etc/letsencrypt/live/jsqfhk.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/jsqfhk.com/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_prefer_server_ciphers off;
+    ssl_session_cache shared:SSL:10m;
+    ssl_session_timeout 1d;
+    ssl_session_tickets off;
+
+    add_header Strict-Transport-Security "max-age=31536000" always;
+
+    # 附件上传（赛事报名承诺书等，单文件 ≤10MB，留 15M 头部余量）
+    client_max_body_size 15M;
+    client_body_timeout 120s;
+    proxy_read_timeout 300s;
+    proxy_send_timeout 300s;
+
+    # 赛事报名前台 API（领队 6 位 ID 弱凭证，单独限速 + burst）
+    location /api/v1/event-registration/ {
+        limit_req zone=event_reg burst=20 nodelay;
+        proxy_pass http://127.0.0.1:4000/api/v1/event-registration/;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    # 赛事报名后台 API（管理员 JWT，限速适当放宽）
+    location /api/v1/admin/event/ {
+        limit_req zone=event_reg burst=40 nodelay;
+        proxy_pass http://127.0.0.1:4000/api/v1/admin/event/;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    }
+
+    location /api/ {
+        proxy_pass http://127.0.0.1:4000/api/;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    location ~ ^/(health|ready|live)$ {
+        proxy_pass http://127.0.0.1:4000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+    }
+
+    location / {
+        proxy_pass http://127.0.0.1:8080;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
+
+# ── ⑤ HTTPS: airE(en.jsqfhk.com) ──
+# 注:en.jsqfhk.com 证书待用户加 DNS 后补签(certbot 扩展 SAN)。补签前 en 不解析,此 server 暂无流量。
+server {
+    listen 443 ssl http2;
+    server_name en.jsqfhk.com;
+
+    ssl_certificate     /etc/letsencrypt/live/jsqfhk.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/jsqfhk.com/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_prefer_server_ciphers off;
+    ssl_session_cache shared:SSL:10m;
+    ssl_session_timeout 1d;
+    ssl_session_tickets off;
+
+    location /api/ {
+        proxy_pass http://127.0.0.1:3001/api/;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 60s;
+    }
+
+    location /health {
+        proxy_pass http://127.0.0.1:3001/health;
+        proxy_set_header Host $host;
+    }
+
     location / {
         proxy_pass http://127.0.0.1:8082;
         proxy_set_header Host $host;
@@ -296,6 +444,8 @@ server {
     }
 }
 ```
+
+> `/uploads/*`（学员照片、题目解析图、赛事附件）未在宿主机 nginx 单独配置——经 `location /` → 前端容器 nginx（其配置内有 `location /uploads/` 反代 backend:4000）二级转发，链路已验证可用。
 
 启用方式：
 ```bash
@@ -341,13 +491,14 @@ JWT_SECRET=qifei_jwt_secret_2026_production_key
 JWT_REFRESH_SECRET=qifei_refresh_secret_2026_production_key
 TOKEN_EXPIRES_IN=15m
 REFRESH_TOKEN_EXPIRES_IN=7d
-CORS_ORIGIN=http://1.117.58.243,http://1.117.58.243:8080
+CORS_ORIGIN=https://jsqfhk.com,https://www.jsqfhk.com,http://1.117.58.243
 DEFAULT_ADMIN_PHONE=admin
 DEFAULT_ADMIN_PASSWORD=Admin@2026
 FRONTEND_PORT=8080
-VITE_API_BASE_URL=http://1.117.58.243/api/v1
+VITE_API_BASE_URL=https://jsqfhk.com/api/v1
 NGINX_PORT=80
 NGINX_SSL_PORT=443
+EVENT_REGISTRATION_ENCRYPTION_KEY=wW1tiAyDzo7rLGyiMSHqeoik7AUa14f5J/KX9vRZrio=
 ENVEOF"
 ```
 
@@ -389,6 +540,91 @@ curl -sf http://1.117.58.243:3000/health
 ---
 
 ## 更新记录
+
+### 2026-09-15: 增量部署「赛事报名模块」全栈上线（schema 迁移 + 宿主机 nginx 路由/限流，零数据丢失）
+
+**本次部署内容（全栈）：**
+- **数据库**：新增 9 张 `event_*` 表 + 7 个枚举（赛事/年龄组/科目/参赛单位/成员/指导老师/附件/审计日志），4 个迁移（`20260916004959_add_event_registration_module` → `20260916021000_drop_dead_encrypted_unique`）。身份证号 AES-256-GCM 加密存储 + `id_number_hash` 唯一约束（team 内去重）。
+- **后端**：新增 `/api/v1/event-registration/*`（领队三页 17 个路由，`routes/v1/eventRegistration.ts` + `middlewares/eventAuth.ts`）与 `/api/v1/admin/event/*`（后台 15+ 路由，`routes/v1/admin/event.ts` / `eventDictionary.ts`）；异步 Excel 导出 worker（`scripts/exportWorker.ts`，随 backend 进程启动）；新依赖 `exceljs`。
+- **前端**：领队三页 `/event-registration/create|login|edit/:code`（antd 主题独立 Provider）、`/competitions` 页 CTA 横幅（`EventRegistrationCTA`）、后台「赛事报名」子菜单（`pages/admin/`）。
+- **宿主机 nginx**：`/api/v1/event-registration/`（burst 20）与 `/api/v1/admin/event/`（burst 40）单独限速 `10r/m`；`client_max_body_size 15M`（附件上传 ≤10MB）；同时写入 ②(IP:80) 和 ④(HTTPS jsqfhk.com) 两个 server 块。备份 `/etc/nginx/sites-available/qifei.bak-20260915`。
+- **.env**：新增 `EVENT_REGISTRATION_ENCRYPTION_KEY`（`openssl rand -base64 32` 生成）。生产模式缺失该变量后端**启动即崩溃**（`config/env.ts` 校验）。
+
+**数据库处理（本次有 schema 变更，与以往纯代码增量不同）：**
+- 部署前 dump 到本地项目根 `server_backup_20260915.sql`（2.1 MB / 37 COPY 块）。
+- 服务器库历史上一直用 `db push`，无 migrations 记录，直接 `migrate deploy` 会因 `0_init` 撞已有表失败。本次采用 **baseline + migrate deploy**：
+  1. `prisma migrate diff --from-url ... --to-schema-datamodel ... --script` 预检 → 确认 diff 100% 为 event 增量 DDL（9 表/7 枚举/18 索引/11 外键），零存量表变更；
+  2. 删除 `_prisma_migrations` 中 2 条已被 `0_init` 取代的 `20260723_*` 旧记录；
+  3. `prisma migrate resolve --applied 0_init` 打 baseline；
+  4. `prisma migrate deploy` 应用 4 个赛事迁移 → `migrate status` = "Database schema is up to date!"。
+- **不导入任何本地测试数据**（用户要求）：event 表全部为空，赛事需管理员在后台手动创建。
+
+**关键操作步骤（可复现）：**
+
+```bash
+PASSWORD='nf27)hE{X?Pr'
+HOST=ubuntu@1.117.58.243
+SSHE() { sshpass -p "$PASSWORD" ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "$HOST" "$1"; }
+
+# 0) 本地构建前端（dist 由 Dockerfile.simple 直接 COPY）+ 备份服务器库到项目根
+#    ⚠️ 本地 frontend/.env 存在（VITE_API_BASE_URL=http://localhost:4000/api/v1，本地开发用），
+#    必须用空值覆盖，否则 localhost 地址会被烤进生产 bundle（见坑 #10）
+cd frontend && VITE_API_BASE_URL= npm run build && cd ..
+grep -o 'http://localhost:4000[^"]' dist/assets/index-*.js   # 应为空
+SSHE "docker exec aerospace-db pg_dump -U postgres -d aerospace --no-owner --clean --if-exists 2>/dev/null" \
+  > server_backup_20260915.sql
+
+# 1) rsync 上传（关键：--exclude='.env' 保生产配置；排除本地测试 uploads/pic/SQL/备份）
+rsync -az --exclude='.git' --exclude='node_modules' --exclude='.DS_Store' \
+  --exclude='.claude' --exclude='.kiro' --exclude='.playwright-mcp' \
+  --exclude='.env' --exclude='dev-dist' --exclude='backend/dist' \
+  --exclude='backend/uploads' --exclude='data/uploads' \
+  --exclude='pic' --exclude='SQL' --exclude='server_backup_*.sql' --exclude='deploy.md' \
+  -e "sshpass -p '$PASSWORD' ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null" \
+  ./ $HOST:~/qifei/
+
+# 2) 服务器 .env 追加加密密钥（幂等）
+SSHE "grep -q '^EVENT_REGISTRATION_ENCRYPTION_KEY=' ~/qifei/.env || echo 'EVENT_REGISTRATION_ENCRYPTION_KEY=<openssl rand -base64 32>' >> ~/qifei/.env"
+SSHE "mkdir -p ~/qifei/data/uploads/event-attachments"   # 附件卷挂载目录
+
+# 3) 重建镜像（backend 新依赖 exceljs，源码 COPY 进镜像必须 --build）
+SSHE "cd /home/ubuntu/qifei && sudo docker compose build backend frontend"
+
+# 4) 迁移（预检 diff → 清旧记录 → baseline → deploy）
+SSHE "cd /home/ubuntu/qifei && sudo docker compose run --rm backend sh -c 'npx prisma migrate diff --from-url \"\$DATABASE_URL\" --to-schema-datamodel prisma/schema.prisma --script'"
+SSHE "docker exec aerospace-db psql -U postgres -d aerospace -c \"DELETE FROM _prisma_migrations WHERE migration_name LIKE '20260723%'\""
+SSHE "cd /home/ubuntu/qifei && sudo docker compose run --rm backend npx prisma migrate resolve --applied 0_init"
+SSHE "cd /home/ubuntu/qifei && sudo docker compose run --rm backend npx prisma migrate deploy"
+
+# 5) 只重建 backend/frontend（--no-deps 不动 db/redis）
+SSHE "cd /home/ubuntu/qifei && sudo docker compose up -d --no-deps --force-recreate backend frontend"
+
+# 6) 宿主机 nginx：上传新配置 → 备份 → 替换 → 验证 → 热重载
+SSHE "sudo cp /etc/nginx/sites-available/qifei /etc/nginx/sites-available/qifei.bak-20260915"
+sshpass -p "$PASSWORD" scp -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null /tmp/qifei.nginx.new $HOST:/tmp/
+SSHE "sudo cp /tmp/qifei.nginx.new /etc/nginx/sites-available/qifei && sudo nginx -t && sudo systemctl reload nginx"
+```
+
+**验证结果：**
+- 7 容器全部 healthy；db/redis 未受影响（Up 7 weeks，`--no-deps` 生效）。`/health` 经 IP 与 HTTPS 域名均 200（database+redis healthy）。
+- **数据零丢失**：部署前后行数完全一致——users=3 / students=68 / exam_questions=181 / exam_results=35890 / exam_attempts=3646；9 张 event 表创建成功且为空。
+- `GET /api/v1/event-registration/event-meta` → `{"success":true,"data":{"event":null}}`（无赛事时的正确降级）；`GET /admin/event/competitions` 无 token → 401，带 admin token → `{"success":true,"data":[]}`。
+- 前端 SPA 路由 `/event-registration/create` → 200；新 chunk（`EventRegistrationCreate-DL_Tr4eG.js` 等）已进 dist。
+- **事故与修复（2026-09-15 当晚，用户报告后定位）**：首次部署的 bundle 把 `http://localhost:4000/api/v1` 烤了进去（本地 `frontend/.env` 当天 19:19 新建，Vite 构建时读取），导致**整站 API 请求指向访问者本机**——后台 admin/admin 登录失败（"登录失败，请检查用户名和密码"）、`/competitions` CTA 永远 loading。修复：`VITE_API_BASE_URL= npm run build`（空值覆盖，代码 `|| '/api/v1'` 兜底）→ rsync dist → `docker compose build frontend && up -d --no-deps --force-recreate frontend`。修复后浏览器实测：admin/admin 登录成功跳转 `/admin`，侧边栏「赛事报名」（赛事配置/参赛单位/审计日志）可见；`/competitions` CTA 正常降级显示"暂无报名中的赛事"。修复版主 bundle `index-BYwLVIN-.js`（相对 `/api/v1`）。
+- **nginx 限流实测生效**：30 个并发请求 → 21×200（1+burst20）+ 9×503（超出被拒）。
+- backend 日志：`赛事报名异步导出 worker 已启动`，无报错。
+- 管理端登录（admin/admin，真实密码）→ 后台「赛事报名」菜单可见。
+
+**注意事项 / 踩坑（本次新增）：**
+- **坑 #10：本地 `frontend/.env` 会把绝对 API 地址烤进生产 bundle。** 2026-09-15 本地新增 `frontend/.env`（内容 `VITE_API_BASE_URL=http://localhost:4000/api/v1`，供本地开发），当天 `npm run build` 未加覆盖 → 生产 bundle 全部 API 请求指向访问者本机 → 登录/CTA 全挂。此前几次部署没踩坑纯属当时**没有** `frontend/.env`。**构建生产包必须**：`cd frontend && VITE_API_BASE_URL= npm run build`，并在构建后 `grep -o 'http://localhost:4000[^"]' dist/assets/index-*.js` 自检（输出必须为空）；服务端期望相对路径 `/api/v1`（HTTPS/HTTP/IP 三种入口通吃）。
+- **坑 #11：PWA 旧 Service Worker 卡 waiting，用户刷新多少次都拿坏包。** 坏包（坑 #10）上线约 40 分钟后修复，但已访问用户的浏览器里旧 SW 仍从 CacheStorage 回放坏 bundle：workbox 产物只有 `clientsClaim` 没有 `skipWaiting`，新 SW 装好后须**等用户关掉所有站内标签页**才能激活；且前端 nginx 的 `Clear-Site-Data "cache"` 只清 HTTP 缓存，**清不掉 SW 的 CacheStorage**（那需要 `"storage"`，会连带清登录 token，勿用）。**修复**：`vite.config.ts` 的 VitePWA 增加 `workbox: { skipWaiting: true, clientsClaim: true }` 重新构建部署——此后新 SW 检测到更新即插即用，普通刷新 1-2 次自愈，无需关标签页。**应急话术**：用户侧立刻恢复 = 关闭所有 jsqfhk.com 标签页再重开 / Cmd+Shift+R 强刷 / 无痕窗口。
+- **坑 #9：rsync 无 `--delete` 导致服务器残留已删除的迁移目录，`migrate deploy` 会重放。** 本地已删 `20260723_exam_student/`、`20260723_wrong_question_streak/`（被 `0_init` 取代），但服务器上旧目录仍在；清掉 `_prisma_migrations` 记录后执行 `migrate deploy`，这两个旧迁移被**重新执行**（幸好 SQL 全部 `IF NOT EXISTS` 幂等，零副作用）。事后已删服务器残留目录+记录。**教训**：结构变更加 `migrate deploy` 前先核对服务器 `backend/prisma/migrations/` 目录与本地一致，或 rsync 加 `--delete`（谨慎）。
+- **deploy.md 此前严重滞后于服务器实际状态**：服务器已有域名 jsqfhk.com + HTTPS（Let's Encrypt）+ 5 个 nginx server 块，文档还停留在纯 IP:80 双块时代；`.env` 的 CORS/VITE 也已换域名。本次已按实际状态全面刷新本文档（用户要求「本地 deploy.md 与服务器保持一致并且最新」）。
+- **管理员真实密码仍是 `admin`**（非 `Admin@2026`、非 `admin123`）。如需重置：管理端改密或 DB bcrypt 更新。
+- **赛事报名 CTA 在无 OPEN 赛事时降级为提示条**（"暂无报名中的赛事"），没有任何可点击入口——需管理员后台「赛事报名」先创建报名中的赛事，CTA 才出现「新建参赛单位/已有 ID 登录/后台管理」三入口。`/competitions` 页「赛事报名」tab 是**默认激活**的，点击无视觉变化属正常。
+- **当晚追加：已在服务器创建正式赛事（id=1）**，复刻本地库配置：`2026 全国青少年航空航天模拟飞行锦标赛`（OPEN，报名 2026-10-01~11-30 北京时间，比赛 12-15，北京；POST `/admin/event/competitions` 自动初始化 12 组别 + 12 科目）。此前"本地正常、服务器不行"的根源即本地库有此记录而服务器库没有。创建后浏览器实测：CTA 三入口出现（"报名中 · 还剩 76 天"），点「新建参赛单位」正确路由到 `/event-registration/create` 并渲染表单。
+- `EVENT_REGISTRATION_ENCRYPTION_KEY` 必须永久保持一致，更换 = 历史密文作废；丢失需从本文件/服务器 .env 找回。
+- 仓库内 `scripts/deploy-event-registration.sh` 假设 git 部署 + 无残留迁移目录，与本服务器 rsync 流程不完全匹配，实际操作以上述步骤为准。
 
 ### 2026-07-28: 修复学员集中登录 429 + 学员统一密码更换（纯后端增量，零数据丢失）
 

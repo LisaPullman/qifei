@@ -1142,3 +1142,239 @@ textarea {
   .qifei-music-panel.is-open .qifei-music-details,
   .qifei-music-panel:focus-within .qifei-music-details { width: calc(100% - 52px); }
 }
+
+/* ============================================================
+   赛事报名模块 · Apple 风格设计系统
+   深色磨砂玻璃 / 大圆角 / 细发丝边框 / 克制的青蓝渐变强调色
+   ============================================================ */
+
+/* 主表面：磨砂卡片（24px 圆角 + 发丝边 + 柔和投影） */
+.event-card {
+  position: relative;
+  background: rgba(255, 255, 255, 0.055);
+  backdrop-filter: blur(28px) saturate(1.4);
+  -webkit-backdrop-filter: blur(28px) saturate(1.4);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 24px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+}
+
+/* 可交互表面：悬停轻微上浮（Apple 触控板手感） */
+.event-card-interactive {
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.3s ease,
+    border-color 0.3s ease, box-shadow 0.35s ease;
+}
+.event-card-interactive:hover {
+  transform: translateY(-3px);
+  background: rgba(255, 255, 255, 0.085);
+  border-color: rgba(255, 255, 255, 0.16);
+  box-shadow: 0 16px 44px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.09);
+}
+.event-card-interactive:active {
+  transform: translateY(-1px) scale(0.985);
+  transition-duration: 0.12s;
+}
+
+/* CTA 横幅：渐变环境光晕（hero 氛围，不改布局） */
+.event-hero-banner {
+  position: relative;
+  overflow: hidden;
+  border-radius: 28px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background:
+    radial-gradient(120% 160% at 12% 0%, rgba(90, 200, 250, 0.16) 0%, transparent 46%),
+    radial-gradient(120% 160% at 88% 8%, rgba(125, 105, 255, 0.15) 0%, transparent 50%),
+    rgba(16, 20, 38, 0.62);
+  backdrop-filter: blur(30px) saturate(1.5);
+  -webkit-backdrop-filter: blur(30px) saturate(1.5);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+.event-hero-banner::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.05) 0%, transparent 22%);
+}
+
+/* 胶囊状态徽章（segmented control 质感） */
+.event-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  border: 1px solid transparent;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+.event-chip-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: currentColor;
+  box-shadow: 0 0 8px currentColor;
+}
+
+/* 表单控件：48px 高、16px 圆角、聚焦青色光环 */
+.event-input {
+  width: 100%;
+  min-height: 48px;
+  padding: 12px 16px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #f5f7ff;
+  font-size: 15px;
+  transition: border-color 0.25s ease, background-color 0.25s ease, box-shadow 0.25s ease;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.event-input::placeholder { color: rgba(235, 240, 255, 0.32); }
+.event-input:focus {
+  outline: none;
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(94, 200, 250, 0.55);
+  box-shadow: 0 0 0 4px rgba(94, 200, 250, 0.14);
+}
+
+/* 主按钮：渐变胶囊 + 环境光 */
+.event-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 50px;
+  padding: 14px 32px;
+  border-radius: 999px;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: #fff;
+  background: linear-gradient(135deg, #22b8f0 0%, #4f7cf7 55%, #7a5cf0 100%);
+  border: none;
+  box-shadow: 0 10px 30px rgba(56, 150, 250, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.3s ease, filter 0.3s ease;
+  cursor: pointer;
+}
+.event-btn-primary:hover {
+  transform: translateY(-2px);
+  filter: brightness(1.06);
+  box-shadow: 0 14px 40px rgba(56, 150, 250, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+.event-btn-primary:active { transform: translateY(0) scale(0.98); transition-duration: 0.12s; }
+.event-btn-primary:disabled { opacity: 0.55; cursor: not-allowed; transform: none; filter: none; }
+
+/* 次级按钮：半透明胶囊 */
+.event-btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 50px;
+  padding: 14px 28px;
+  border-radius: 999px;
+  font-size: 15px;
+  font-weight: 600;
+  color: rgba(240, 244, 255, 0.88);
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.25s ease, border-color 0.25s ease;
+  cursor: pointer;
+}
+.event-btn-ghost:hover {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.2);
+  transform: translateY(-2px);
+}
+.event-btn-ghost:active { transform: scale(0.98); transition-duration: 0.12s; }
+
+/* 小号操作按钮（表格内 改/删 等） */
+.event-btn-mini {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 34px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 500;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(240, 244, 255, 0.85);
+  transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
+  cursor: pointer;
+}
+.event-btn-mini:hover { background: rgba(255, 255, 255, 0.12); border-color: rgba(255, 255, 255, 0.22); }
+.event-btn-mini:active { transform: scale(0.96); }
+
+/* 图标气泡（入口卡片左侧圆角方形图标容器） */
+.event-icon-bubble {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  flex-shrink: 0;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+
+/* 大标题排版（hero headline） */
+.event-headline {
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+/* 6 位 ID 展示：等宽大数字 + 渐变 */
+.event-code-display {
+  font-family: 'SF Mono', ui-monospace, 'PingFang SC', 'Noto Sans SC', monospace;
+  font-weight: 800;
+  letter-spacing: 0.28em;
+  background: linear-gradient(120deg, #7de6ff 0%, #8fb5ff 55%, #c39bff 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  filter: drop-shadow(0 2px 18px rgba(125, 200, 255, 0.3));
+}
+
+/* 移动端：编辑页底部悬浮操作条（含安全区） */
+@media (max-width: 767px) {
+  .event-sticky-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 30;
+    padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+    margin: 0 -16px -24px;
+    background: rgba(13, 17, 32, 0.82);
+    backdrop-filter: blur(24px) saturate(1.4);
+    -webkit-backdrop-filter: blur(24px) saturate(1.4);
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  .event-card { border-radius: 20px; }
+  .event-hero-banner { border-radius: 22px; }
+}
+
+/* 动效：入场浮现（配合 scroll-reveal 使用，亦可用于首屏） */
+@keyframes event-rise {
+  from { opacity: 0; transform: translateY(18px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.event-rise { animation: event-rise 0.7s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.event-rise-1 { animation-delay: 0.06s; }
+.event-rise-2 { animation-delay: 0.12s; }
+.event-rise-3 { animation-delay: 0.18s; }
+
+/* 弱化装饰动画（用户偏好减少动态时） */
+@media (prefers-reduced-motion: reduce) {
+  .event-card-interactive,
+  .event-btn-primary,
+  .event-btn-ghost { transition: none; }
+  .event-rise { animation: none; }
+}

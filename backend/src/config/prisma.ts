@@ -12,6 +12,12 @@ const prisma = new PrismaClient({
       url: env.databaseUrl,
     },
   },
+  // 交互式事务默认 5s 超时；连接建立较慢的环境（本地 Docker 端口转发、
+  // 跨可用区 VPS）下首条查询可能尚未发出就超时。统一放宽到 30s。
+  transactionOptions: {
+    timeout: 30_000,
+    maxWait: 10_000,
+  },
 });
 
 // Prisma 5 已弃用 $use 中间件，查询日志改由 PrismaClient 的 log 选项输出

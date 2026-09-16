@@ -86,6 +86,15 @@
 - 订单状态跟踪与历史
 - 可选微信支付 / 支付宝集成（`paymentService` + Webhook）
 
+### 🏆 赛事报名模块（V1，2026-09）
+- **参赛单位报名**：以学校/俱乐部为单位，领队创建单位获得 6 位唯一 ID，凭 ID 登录管理整队报名（与旧的个人赛事报名 `competitions` 相互独立）
+- **学员 + 教官管理**：学员绑定组别（12 项）与科目（11 技术 + 1 文化），规则校验「科目总数 ≤3、技术 ≤2、文化 ≤1、学段匹配」；教官同单位内复用、自动联想
+- **状态机 + 审核**：DRAFT → SUBMITTED → APPROVED / REJECTED（驳回必填备注、领队可见；通过后学员锁定、附件仍可补传；驳回可改后重新提交）
+- **PII 安全**：身份证号 AES-256-GCM 加密落库 + HMAC-SHA256 指纹去重，前台脱敏展示、后台完整可见
+- **防护**：6 位 ID 三重防护（Nginx 限速 + Express 限频 + Redis 异常 IP 锁定 423）、乐观锁 409、全操作审计日志
+- **Excel 批量导入 / 导出**：官方模板（组别/科目下拉）导入逐行报错；后台按赛事+状态导出（≤500 行同步，>500 行异步任务轮询）
+- **入口**：`/competitions`「赛事报名」tab 顶部 CTA 横幅；后台管理在 `/admin` 侧边栏「赛事报名」子菜单（赛事配置 / 参赛单位 / 审计日志）
+
 ### 🏆 科普 · 赛事 · 活动
 - **科普中心**：航空航天知识科普与挑战
 - **赛事中心**：航空模型竞赛与报名管理
@@ -303,6 +312,61 @@ ExamResult {
 | `exam_questions` | `(is_active)`、`(difficulty)` | 抽题过滤 |
 | `exam_attempts` | `(student_id, exam_id)`、`(status, submitted_at)` | 复合查询大幅提速 |
 | `exam_results` | `@@unique([attempt_id, question_id])` + `(attempt_id, is_correct)` | 防重复 + 统计 |
+
+### 赛事报名模块（V1，2026-09 新增）
+
+> 完整定义见 `backend/prisma/schema.prisma` 中 `Event*` 前缀模型；规格见 [`docs/赛事报名模块spec+.md`](docs/赛事报名模块spec+.md)。模块与旧 `competitions` 表**完全独立**（无外键关联），承载"以参赛单位（学校/俱乐部）为单位、领队凭 6 位 ID 统一管理多名学员 + 教官批量报名"的场景。
+
+#### 表清单（9 张）
+
+| 表（Prisma 模型） | 用途 | 关键约束 / 索引 |
+|---|---|---|
+| `event_competitions`（EventCompetition） | 赛事主表，V1 支持多场赛事并存 | `(status, end_date)`、`(year)`；状态机 DRAFT→OPEN→CLOSED→ARCHIVED |
+| `event_age_groups`（EventAgeGroup） | 组别字典，每场赛事 12 项（小学 U8/普通 ×男女×甲乙 + 初高中甲乙） | `@@unique(event_id, code)`、`(event_id, sort_order)` |
+| `event_subjects`（EventSubject） | 科目字典，每场赛事 12 项（11 技术 + 1 文化），`allowedSegments` 为 PG 原生数组控制学段限制 | `@@unique(event_id, code)`、`(event_id, sort_order)` |
+| `event_teams`（EventTeam） | 参赛单位：6 位随机 `team_code` 为唯一凭据 + 乐观锁 `version` | `team_code UNIQUE(6位)`、`(event_id, status)`、`(status, submitted_at)`；状态机 DRAFT→SUBMITTED→APPROVED/REJECTED |
+| `event_team_members`（EventTeamMember） | 学员：身份证 AES-256-GCM 加密存储 | `@@unique(team_id, id_number_hash)` 同单位去重；`(team_id)`、`(instructor_id)` |
+| `event_team_member_subjects`（EventTeamMemberSubject） | 学员-科目多对多 | `@@unique(member_id, subject_id)`；业务规则：总数≤3、技术≤2、文化≤1、学段匹配 |
+| `event_instructors`（EventInstructor） | 教官：同单位内可被多名学员复用 | `@@unique(team_id, id_number_hash)`；`(team_id)` |
+| `event_attachments`（EventAttachment） | 附件（承诺书/保险单/汇总表）：本地存储 `uploads/event-attachments/<sha256>.<ext>`，容器卷挂载 `./data/uploads` | `(team_id, type)`；单文件≤10MB、单位总量≤30MB |
+| `event_audit_logs`（EventAuditLog） | 全操作审计：14 种动作（TEAM_CREATED / MEMBER_UPDATED / STATUS_CHANGED / TEAM_ID_RESET 等），diff 存 JSON | `(team_id, created_at)`、`(action, created_at)` |
+
+#### 身份证 PII 加密方案
+
+- **算法**：AES-256-GCM，密钥来自环境变量 `EVENT_REGISTRATION_ENCRYPTION_KEY`（`openssl rand -base64 32` 生成，base64 解码后必须 32 字节）
+- **密文格式**：`<iv>:<authTag>:<ciphertext>` 三段 base64；12 字节随机 IV，相同明文每次密文不同
+- **去重指纹**：`id_number_hash = HMAC-SHA256(id_number, key)` 确定性哈希，建 `UNIQUE(team_id, id_number_hash)` 索引 — 因为随机 IV 导致密文不确定，唯一索引必须建在指纹上而非密文上；写入路径另有 `SELECT ... FOR UPDATE` 行锁防并发竞态
+- **展示脱敏**：前台列表只回 `110101********1234`（前 6 后 4）；后台（requireAdmin）返回完整号码
+- 明文永不写日志、永不回传前台
+
+#### 6 位参赛单位 ID（team_code）
+
+- 全平台唯一（90 万空间），颁发走"生成候选 → 依赖 UNIQUE 索引兜底 → 冲突重试最多 10 次 → 仍失败 503"
+- 三重防护：Nginx 限速（10r/m per IP）+ Express 内存限频（创建 5/h、重置 3/h、整体 200/15min）+ Redis 滑动窗口（1 分钟内 ≥5 个不同 IP 访问同一 code → 锁 30 分钟，返回 423）
+- 乐观锁：所有写操作携带 `lastSeenVersion`，不一致返回 409 + 当前版本
+
+#### 迁移与种子
+
+```bash
+# 全新环境：一条命令建齐所有表（含赛事模块）
+cd backend && npx prisma migrate deploy
+
+# 开发环境迭代 schema
+cd backend && npx prisma migrate dev --name <变更名>
+
+# 种子：创建示例 OPEN 赛事（2026 锦标赛 + 12 组别 + 12 科目）
+SEED_EVENT_REGISTRATION=true npm run seed
+```
+
+迁移文件（`backend/prisma/migrations/`）：
+
+| 目录 | 内容 |
+|---|---|
+| `0_init/` | 基线迁移：从既有生产库导出的全量结构（baselining，详见下） |
+| `20260916004959_add_event_registration_module/` | 赛事报名模块 9 张表 + 7 个枚举 |
+| `20260916012000_add_id_number_hash/` | 身份证 HMAC 指纹列 + 同单位唯一索引 |
+
+> **迁移历史说明**：仓库原有两个增量迁移（20260723_*）依赖从未落库的基线 schema，在全新数据库上无法重放。已按 Prisma 官方 baselining 流程改为 `0_init` 全量基线 + 增量迁移，`migrate deploy` 现可在全新环境一次跑通。
 
 ### SQL 资源（`SQL/`）
 
@@ -548,11 +612,18 @@ docker compose up -d --build
 #   前端:       http://localhost:8080
 #   后端 API:   http://localhost:4000/api/v1
 #   API 文档:   http://localhost:4000/api-docs
-#   管理后台:   http://localhost:8080/admin-login
+#   管理后台:   http://localhost:8080/admin-login（含「赛事报名」子菜单：赛事配置/参赛单位/审计日志）
+#   赛事报名:   http://localhost:8080/competitions（「赛事报名」tab 顶部 CTA 横幅）
+#                领队三页：/event-registration/create · /login · /edit/:code（6 位参赛单位 ID）
 #   考试中心:   http://localhost:8080/exam-center/login
 #     管理员账号由 DEFAULT_ADMIN_PHONE / DEFAULT_ADMIN_PASSWORD 初始化
 #     学员账号由管理员录入：学生 ID / 固定密码 ab123456
+
+# 7.（可选）赛事报名模块示例数据：创建 OPEN 赛事 + 12 组别 + 12 科目
+docker compose exec -e SEED_EVENT_REGISTRATION=true backend npx ts-node-dev --transpile-only prisma/seed.ts
 ```
+
+> **本机端口冲突说明**：若宿主机已运行本地 PostgreSQL / Redis（如 Homebrew），`.env` 中把 `POSTGRES_PORT` / `REDIS_PORT` 改为 5433 / 6380 等空闲端口即可；容器内部网络（backend ↔ db/redis）不受影响。本仓库当前 `.env` 即采用 5433/6380。
 
 > 如需启用 Nginx 反向代理（80/443/3000 端口），附加 `--profile with-nginx`：
 > ```bash
@@ -585,9 +656,13 @@ CORS_ORIGIN=http://localhost:8080
 DEFAULT_ADMIN_PHONE=admin
 DEFAULT_ADMIN_PASSWORD=your_admin_password
 
+# 赛事报名模块（⚠️ 生产环境必须设置，openssl rand -base64 32）
+EVENT_REGISTRATION_ENCRYPTION_KEY=
+SEED_EVENT_REGISTRATION=false
+
 # 前端
 FRONTEND_PORT=8080
-VITE_API_BASE_URL=http://localhost:4000/api/v1
+VITE_API_BASE_URL=/api/v1
 
 # Nginx
 NGINX_PORT=80

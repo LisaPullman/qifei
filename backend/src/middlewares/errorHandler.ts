@@ -34,13 +34,15 @@ export const errorHandler = (
 
   const isDevelopment = env.nodeEnv === 'development';
 
+  // details（如 422 字段级错误）属于业务协议的一部分，生产环境也需要返回给前端；
+  // stack 是实现细节，仅在开发环境附带。
   res.status(httpError.status).json({
     success: false,
     error: {
       message: httpError.message,
+      details: httpError.details ?? undefined,
       ...(isDevelopment && {
         status: httpError.status,
-        details: httpError.details ?? null,
         stack: err.stack
       }),
       requestId: req.id

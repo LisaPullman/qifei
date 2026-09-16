@@ -3,6 +3,7 @@ import { Calendar, MapPin, Users, Trophy, Medal, Newspaper, ArrowRight } from 'l
 import { useNavigate } from 'react-router-dom';
 
 import Loading from '../components/Loading';
+import EventRegistrationCTA from '../components/event/EventRegistrationCTA';
 import { api } from '../services/api';
 
 const Competitions = () => {
@@ -92,6 +93,10 @@ const Competitions = () => {
       {activeTab === 'upcoming' && (
         <section className="py-12">
           <div className="container mx-auto px-4">
+            {/* 参赛单位报名入口（赛事报名模块 V1，spec 10.1：嵌入 tab 顶部 CTA 横幅） */}
+            <EventRegistrationCTA />
+
+            {/* 下方保留旧赛事卡片列表（个人报名，与参赛单位报名相互独立） */}
             {loading ? (
               <Loading />
             ) : (

@@ -31,3 +31,13 @@ pic/起飞图片/
 frontend/src/assets/aircraft/j-16.jpg
 frontend/src/assets/news/suzhou-broadcast.jpg
 
+
+# 前端 PWA dev 构建产物
+dev-dist
+
+# 赛事报名运行时上传目录（附件为用户数据，不入库）
+backend/uploads/event-attachments/
+data/uploads/event-attachments/
+
+# 生产数据库备份（含学员隐私数据，严禁入库）
+server_backup_*.sql
