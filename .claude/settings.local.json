@@ -173,7 +173,8 @@
       "Bash(redis-cli -p 6379 ping)",
       "Bash(PGPASSWORD=postgres psql -h localhost -p 5432 -U postgres -d aerospace -c \"SELECT count\\(*\\) FROM \\\\\"User\\\\\";\" 2>&1; PGPASSWORD=postgres psql -h localhost -p 5432 -U postgres -d aerospace -c \"\\\\dt\" 2>&1 | head -50)",
       "Bash(git -C /Users/foxai/Desktop/qifei status --short)",
-      "Bash(docker-compose --version)"
+      "Bash(docker-compose --version)",
+      "Bash(docker network *)"
     ]
   },
   "enabledMcpjsonServers": [

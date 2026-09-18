@@ -1,11 +1,15 @@
 import { useEffect, useState, useMemo } from 'react';
-import { Search, FileText, Clock, Users, Award, Video, School, Tent } from 'lucide-react';
+import { Search, FileText, Languages, Users, Award, Video, School, Tent } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 
 import CourseCard, { type Course } from '../components/CourseCard';
 import Loading from '../components/Loading';
 import { courseCategories, sampleCourses } from '../data/aircraftData';
 import { useLanguage } from '../contexts/LanguageContext';
+
+// airE 航空英语子应用（根目录 airE/），挂载在主域名 /aire/ 子路径：
+// 同源 HTTPS（避开 HSTS 把 :3000 明文端口强制升级导致 TLS 握手失败），各入口（域名/IP/本地）通用
+const airEUrl = '/aire/';
 
 const iconMap = {
   online: <Video className="w-5 h-5" />,
@@ -75,7 +79,7 @@ const Courses = () => {
       durationHours: 40,
       instructor: '外籍教员',
       coverImage: 'https://images.unsplash.com/photo-1569154941061-e231b4725ef1?w=800&q=80',
-      externalUrl: 'http://43.143.108.114:3000'
+      externalUrl: airEUrl
     });
     setCourses(mockCourses);
     setLoading(false);
@@ -133,6 +137,31 @@ const Courses = () => {
             >
               {t('全部课程', 'All Courses')}
             </button>
+            {/* 已上线模块：彩色渐变按钮 + 上线标识，与未上线的分类筛选按钮区分 */}
+            <button
+              onClick={() => navigate('/exam-center/login')}
+              className="flex items-center gap-2 px-6 py-3 rounded-full font-medium transition-all bg-gradient-to-r from-orange-500 to-amber-500 text-white shadow-lg shadow-orange-500/30 hover:shadow-orange-500/50 hover:scale-105 cursor-pointer"
+            >
+              <FileText className="w-5 h-5" />
+              {t('考试中心', 'Exam Center')}
+              <span className="flex items-center gap-1.5 px-2 py-0.5 bg-white/25 rounded-full text-xs font-semibold">
+                <span className="w-1.5 h-1.5 rounded-full bg-green-300 animate-pulse" />
+                {t('已上线', 'Live')}
+              </span>
+            </button>
+            <a
+              href={airEUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-2 px-6 py-3 rounded-full font-medium transition-all bg-gradient-to-r from-emerald-500 to-teal-500 text-white shadow-lg shadow-emerald-500/30 hover:shadow-emerald-500/50 hover:scale-105"
+            >
+              <Languages className="w-5 h-5" />
+              {t('航空英语', 'Aviation English')}
+              <span className="flex items-center gap-1.5 px-2 py-0.5 bg-white/25 rounded-full text-xs font-semibold">
+                <span className="w-1.5 h-1.5 rounded-full bg-green-300 animate-pulse" />
+                {t('已上线', 'Live')}
+              </span>
+            </a>
             {translatedCategories.map((category) => (
               <button
                 key={category.id}
@@ -150,22 +179,6 @@ const Courses = () => {
                 {category.name}
               </button>
             ))}
-            <button
-              onClick={() => navigate('/exam-center/login')}
-              className="flex items-center gap-2 px-6 py-3 rounded-full font-medium transition-all glass-effect text-gray-400 hover:text-white"
-            >
-              <FileText className="w-5 h-5" />
-              {t('考试中心', 'Exam Center')}
-            </button>
-            <a
-              href="http://43.143.108.114:3000"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center gap-2 px-6 py-3 rounded-full font-medium transition-all glass-effect text-gray-400 hover:text-white"
-            >
-              <FileText className="w-5 h-5" />
-              {t('航空英语', 'Aviation English')}
-            </a>
           </div>
         </div>
       </section>
