@@ -1,6 +1,6 @@
 # 部署记录 (Qifei + AirE)
 
-最后更新: 2026-09-18
+最后更新: 2026-09-18（晚，airE /aire/ 子路径迁移）
 服务器: 1.117.58.243 (Ubuntu Server 24.04 LTS)
 用户: `ubuntu`
 主域名: `jsqfhk.com` / `www.jsqfhk.com`（HTTPS，Let's Encrypt；`en.jsqfhk.com` 预留给 airE，证书待 DNS 生效后补签）
@@ -45,8 +45,9 @@ ssh ubuntu@1.117.58.243 "echo ok"
 | 赛事报名前台 | https://jsqfhk.com/event-registration/create | 领队报名/登录/编辑三页 |
 | 赛事报名前台 API | /api/v1/event-registration/* | nginx 单独限速 10r/m + burst 20 |
 | 赛事报名后台 API | /api/v1/admin/event/* | 管理员 JWT，限速 burst 40 |
-| AirE 前端 | http://1.117.58.243:3000 (port 3000) | 航空英语学习平台 |
-| AirE 后端 API | http://1.117.58.243:3000/api | Express + PostgreSQL |
+| AirE 前端 | https://jsqfhk.com/aire/ (主入口，子路径) | 航空英语学习平台（HTTPS 同源） |
+| AirE 前端(兜底) | http://1.117.58.243/aire/ 、http://1.117.58.243:3000/ | IP/3000 端口入口，均 302/直通 /aire/ |
+| AirE 后端 API | https://jsqfhk.com/aire/api | Express + PostgreSQL（同源反代） |
 | AirE Health | http://1.117.58.243:3000/health | 后端健康检查 |
 
 ## 架构说明
@@ -73,7 +74,7 @@ ssh ubuntu@1.117.58.243 "echo ok"
 ```
 - **宿主机 Nginx**: apt 安装，配置 `/etc/nginx/sites-available/qifei`
 
-## 当前容器清单（2026-09-15 核对）
+## 当前容器清单（2026-09-18 核对）
 
 | 容器名 | 镜像 | 公开端口 | 归属 |
 |--------|------|----------|------|
@@ -81,9 +82,11 @@ ssh ubuntu@1.117.58.243 "echo ok"
 | aerospace-backend | qifei-backend (built) | `127.0.0.1:4000` | qifei |
 | aerospace-db | postgres:18-alpine | `127.0.0.1:5432` | qifei |
 | aerospace-redis | redis:7-alpine | `127.0.0.1:6379` | qifei |
-| aire-frontend | aire-frontend (built) | `127.0.0.1:8082` | airE |
+| aire-frontend | aire-frontend (built, base=/aire/) | `127.0.0.1:8082` | airE |
 | aire-backend | aire-backend (built) | `127.0.0.1:3001` | airE |
-| aire-postgres | postgres:18-alpine | `127.0.0.1:5433` | airE |
+| aire-postgres | **postgres:16-alpine** | `127.0.0.1:5433` | airE |
+
+> ⚠️ 2026-09-18 核对更正：`aire-postgres` 实际运行 **PG16**（此前文档误记为 18，Up 4 个月）。airE 本地 docker 已升 PG18.4；服务器升级需 dump/restore（数据量极小：1 个用户 + 种子数据，备份见 `SQL/aire_backup_20260918.sql`），**待确认后执行**——注意 compose 已改为 `postgres:18-alpine` + `/var/lib/postgresql` 挂载（PG18 新约定），未来任何重建 postgres 容器的操作都会触发全新初始化（旧数据需从备份恢复）。
 
 > 无 `aerospace-nginx` 容器。Nginx 运行在宿主机上，通过 `127.0.0.1` 端口反代各容器。
 
@@ -164,7 +167,9 @@ rsync -avz --exclude='.git' --exclude='node_modules' --exclude='.DS_Store' --exc
 
 rsync -avz --exclude='.git' --exclude='node_modules' --exclude='.DS_Store' --exclude='.env' \
   -e "sshpass -p '$PASSWORD' ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null" \
-  /Users/foxai/Desktop/QF/airE/ $HOST:~/airE/
+  /Users/foxai/Desktop/QF/qifei/airE/ $HOST:~/airE/
+# 2026-09-18 起源路径为 qifei/airE/（airE 已作为 git submodule 并入主仓库）；
+# 同步主仓库时须 --exclude='airE' 避免服务器 ~/qifei/airE 出现第二份 compose 项目（容器名冲突）
 ```
 
 ### 3) 配置环境变量
@@ -195,12 +200,14 @@ EVENT_REGISTRATION_ENCRYPTION_KEY=wW1tiAyDzo7rLGyiMSHqeoik7AUa14f5J/KX9vRZrio=
 
 > **注意**: POSTGRES_PASSWORD 不要包含 `@` 等特殊字符，会导致 DATABASE_URL 解析错误。
 
-airE `.env`（服务器 `/home/ubuntu/airE/.env`）：
+airE `.env`（服务器 `/home/ubuntu/airE/.env`，2026-09-18 实际内容）：
 ```
-VITE_API_BASE_URL=http://1.117.58.243:3000/api
+VITE_BASE_PATH=/aire/
+VITE_API_BASE_URL=
 POSTGRES_PASSWORD=AirE@2026Secure
-CORS_ORIGIN=http://1.117.58.243:3000
+CORS_ORIGIN=http://1.117.58.243:3000,http://jsqfhk.com:3000,http://www.jsqfhk.com:3000,https://en.jsqfhk.com
 ```
+> `VITE_API_BASE_URL` 留空 → 前端 `api.ts` 生产回退为相对路径 `/aire/api`（同源反代，任意入口通用）。**注意 compose 的 `${VAR:-default}` 把空值当未设置**——compose 默认值已同步改为空（坑 #15）。
 
 ### 4) 启动服务（先 qifei，再 airE）
 
@@ -239,10 +246,11 @@ curl -sf http://1.117.58.243:3000/health
 
 ---
 
-## 宿主机 Nginx 配置（/etc/nginx/sites-available/qifei，2026-09-15 实际内容）
+## 宿主机 Nginx 配置（/etc/nginx/sites-available/qifei，2026-09-18 实际内容）
 
-> 结构：① 域名 80 跳 HTTPS ｜ ② IP:80 兜底（qifei）｜ ③ airE:3000 ｜ ④ HTTPS qifei 主站 ｜ ⑤ HTTPS en.jsqfhk.com（airE，待补签证书）。
-> 赛事报名路由（2026-09-15 新增）：②④ 两块中 `/api/v1/event-registration/`（burst 20）与 `/api/v1/admin/event/`（burst 40）单独限速 10r/m；上传限制 15M。备份：`/etc/nginx/sites-available/qifei.bak-20260915`。
+> 结构：① 域名 80 跳 HTTPS ｜ ② IP:80 兜底（qifei + /aire/）｜ ③ airE:3000（+/aire/，根路径 302）｜ ④ HTTPS qifei 主站（+ /aire/）｜ ⑤ HTTPS en.jsqfhk.com（airE，待补签证书，根路径 302 /aire/）。
+> 赛事报名路由（2026-09-15）：②④ 两块中 `/api/v1/event-registration/`（burst 20）与 `/api/v1/admin/event/`（burst 40）单独限速 10r/m；上传限制 15M。
+> airE 子路径路由（2026-09-18 新增）：②③④⑤ 全部增加 `/aire/api/` → `127.0.0.1:3001/api/` 与 `/aire/` → `127.0.0.1:8082/`（尾斜杠 strip 前缀），`/aire` 302 补斜杠；③⑤ 根路径 302 `/aire/`。备份：`/etc/nginx/sites-available/qifei.bak-20260918-aire`。
 
 ```nginx
 # ── 赛事报名模块限速区：每 IP 10 r/m（spec 6.2 三重防护的第一层）──
@@ -307,6 +315,28 @@ server {
         proxy_set_header X-Real-IP $remote_addr;
     }
 
+    # ── airE 航空英语子应用（/aire/ 子路径,HTTPS 同源,绕开 HSTS 对 :3000 的强制升级）──
+    location /aire/api/ {
+        proxy_pass http://127.0.0.1:3001/api/;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 60s;
+    }
+
+    location = /aire {
+        return 302 /aire/;
+    }
+
+    location /aire/ {
+        proxy_pass http://127.0.0.1:8082/;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
     location / {
         proxy_pass http://127.0.0.1:8080;
         proxy_set_header Host $host;
@@ -333,6 +363,30 @@ server {
     location /health {
         proxy_pass http://127.0.0.1:3001/health;
         proxy_set_header Host $host;
+    }
+
+    # 子路径部署（与主域名 /aire/ 行为一致）；生产 bundle base=/aire/
+    location /aire/api/ {
+        proxy_pass http://127.0.0.1:3001/api/;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_read_timeout 60s;
+    }
+
+    location = /aire {
+        return 302 /aire/;
+    }
+
+    location /aire/ {
+        proxy_pass http://127.0.0.1:8082/;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    }
+
+    location = / {
+        return 302 /aire/;
     }
 
     location / {
@@ -398,6 +452,28 @@ server {
         proxy_set_header X-Real-IP $remote_addr;
     }
 
+    # ── airE 航空英语子应用（/aire/ 子路径,HTTPS 同源,绕开 HSTS 对 :3000 的强制升级）──
+    location /aire/api/ {
+        proxy_pass http://127.0.0.1:3001/api/;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 60s;
+    }
+
+    location = /aire {
+        return 302 /aire/;
+    }
+
+    location /aire/ {
+        proxy_pass http://127.0.0.1:8082/;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
     location / {
         proxy_pass http://127.0.0.1:8080;
         proxy_set_header Host $host;
@@ -433,6 +509,30 @@ server {
     location /health {
         proxy_pass http://127.0.0.1:3001/health;
         proxy_set_header Host $host;
+    }
+
+    # 子路径部署（生产 bundle base=/aire/，本域名根路径 302 进子路径）
+    location /aire/api/ {
+        proxy_pass http://127.0.0.1:3001/api/;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_read_timeout 60s;
+    }
+
+    location = /aire {
+        return 302 /aire/;
+    }
+
+    location /aire/ {
+        proxy_pass http://127.0.0.1:8082/;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    }
+
+    location = / {
+        return 302 /aire/;
     }
 
     location / {
@@ -540,6 +640,56 @@ curl -sf http://1.117.58.243:3000/health
 ---
 
 ## 更新记录
+
+### 2026-09-18（晚）: 课程页菜单改版 + airE 迁移至主域名 /aire/ 子路径（修 HSTS 跳转故障，零数据丢失）
+
+**背景（线上故障）**：用户从 https://jsqfhk.com 点「航空英语」按钮 → Safari 报错。原按钮硬编码 `http://43.143.108.114:3000`（**旧 IP，早已失效**），且主站 HTTPS 带 `Strict-Transport-Security` 头，浏览器把任何 `http://jsqfhk.com:3000` **强制升级为 https**，而 3000 端口只跑明文 HTTP → TLS 握手必然失败（坑 #13）。
+
+**本次部署内容：**
+- **课程培训页菜单改版**（`frontend/src/pages/Courses.tsx`）：按钮顺序改为 全部课程 → 考试中心 → 航空英语 → 在线/线下/集训营；考试中心（橙色渐变）与航空英语（绿色渐变）用彩色按钮 + 绿点「已上线」徽标区分；航空英语按钮与课程卡片跳转 `/aire/`（相对路径，任意入口通用）。
+- **airE 挂载主域名子路径 `/aire/`**：宿主机 nginx ②③④⑤ 四个 server 块全部增加 `/aire/api/` → `127.0.0.1:3001/api/` 与 `/aire/` → `127.0.0.1:8082/`（尾斜杠 strip 前缀，容器内无感知），`/aire` 302 补斜杠；③(:3000) 与 ⑤(en.jsqfhk.com) 根路径 302 `/aire/`。qifei 容器内 `frontend/nginx.conf` 同步加 `/aire/` 路由（8080 直连入口也可用）。备份 `/etc/nginx/sites-available/qifei.bak-20260918-aire`。
+- **airE 前端构建改造**：`src/lib/api.ts` 生产回退改为相对路径 `${BASE_URL}api`（DEV 仍回退 localhost:3001）；compose `VITE_BASE_PATH` 由硬编码 `/` 改为 `${VITE_BASE_PATH:-/}` 插值（坑 #14），`VITE_API_BASE_URL` 默认值由硬编码旧 IP 改为空（坑 #15）；服务器 `~/airE/.env` 设 `VITE_BASE_PATH=/aire/`（此前该文件 `VITE_API_BASE_URL` 为空值属误配置，已修正）。
+- **airE 代码同步**：服务器 aire-backend/aire-frontend 镜像重建，含本地未部署的 5 个提交（安全加固、API 收敛、Service Worker 子路径兼容、TTS 预生成语音等）。
+- **本地工程**：airE 以 git submodule 并入主仓库（gitlink acb8d30，remote LisaPullman/airE）；本地 docker airE 数据库升级 **PG16 → PG18.4**（compose 改 `postgres:18-alpine` + 卷挂 `/var/lib/postgresql`，PG18 新约定）；本地 nginx（with-nginx profile）与容器 nginx 均加 /aire/ 路由，与服务器一致。
+
+**数据库处理**：qifei 侧零触碰（仅重建 frontend）。airE 服务器库（PG16，1 user + 种子）未动，备份 `SQL/aire_backup_20260918.sql`（40 KB / 8 COPY 块）；服务器 aire-postgres 升级 PG18 **待用户确认后执行**（compose 已声明 18，未来重建 postgres 容器会全新初始化）。
+
+**关键操作步骤（可复现）：**
+```bash
+PASSWORD='nf27)hE{X?Pr'
+HOST=ubuntu@1.117.58.243
+SSHE() { sshpass -p "$PASSWORD" ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "$HOST" "$1"; }
+
+# 0) 本地构建主站前端（坑 #10 空值覆盖 + 自检）
+cd frontend && VITE_API_BASE_URL= npm run build && cd ..
+grep -o 'http://localhost:4000[^"]' dist/assets/index-*.js   # 应为空
+
+# 1) 备份 airE 服务器库（PG16 → PG18 迁移源/安全网）
+SSHE "sudo docker exec aire-postgres pg_dump -U postgres -d aire_learning --no-owner --clean --if-exists 2>/dev/null" > SQL/aire_backup_20260918.sql
+
+# 2) 修正服务器 airE .env（VITE_BASE_PATH=/aire/、VITE_API_BASE_URL 留空、CORS 多来源）
+# 3) rsync airE（源路径已是 qifei/airE/）→ 重建 aire-backend/frontend（--no-deps 不碰 postgres）
+SSHE "cd ~/airE && sudo docker compose build backend frontend && sudo docker compose up -d --no-deps --force-recreate backend frontend"
+# 4) 宿主机 nginx：备份 → 上传含 /aire/ 路由的新配置 → nginx -t → reload
+# 5) rsync 主仓库（--exclude='airE'）→ 重建 qifei frontend 容器
+SSHE "cd ~/qifei && sudo docker compose build frontend && sudo docker compose up -d --no-deps --force-recreate frontend"
+```
+
+**验证结果：**
+- 主站 bundle（Courses chunk）：`已上线`×2 + `"/aire/"`，无 hostname/:3000 残留；`https://jsqfhk.com/courses` 200。
+- airE 四入口全通：`https://jsqfhk.com/aire/`、`http://1.117.58.243/aire/`、`http://1.117.58.243:3000/aire/`（:3000 根路径 302 → /aire/）、`/aire/sw.js`、深链接 `/aire/module/M1` 均 200。
+- airE bundle：API 地址为相对 `/aire/api`（无 43.143.108.114 / localhost 残留）；`/aire/api/modules`、`/aire/api/quiz/questions?moduleCode=M1` 返回种子数据。
+- CORS 预检 `Origin: http://jsqfhk.com:3000` → 204 + `Access-Control-Allow-Origin` 回显（多来源配置生效）。
+- 本地 docker：`localhost:8080/courses`、`localhost:8080/aire/`、`localhost/aire/`、`localhost:3000`(302) 全部与服务器行为一致。
+- qifei 4 容器 + airE 3 容器全部 healthy；aire-postgres 保持 PG16 运行（升级待确认）。
+
+**注意事项 / 踩坑（本次新增）：**
+- **坑 #13：HSTS 把 http://域名:3000 强制升级 https → TLS 握手失败。** 主站 HTTPS 响应带 `Strict-Transport-Security: max-age=31536000`（无 includeSubDomains，但 HSTS 对该主机**任意端口**的 http 请求生效）。任何「HTTPS 页面 → http://同域名:3000」链接都不可用。**解法**：子应用挂主域名子路径（/aire/），全程同源 HTTPS；3000 端口仅作为 IP 直连/收藏夹兜底。
+- **坑 #14：airE compose 的 `VITE_BASE_PATH: /` 是硬编码而非 `${VITE_BASE_PATH:-/}` 插值**——.env 里设了 /aire/ 也会被无视，构建产物 base 仍是 /。排查要点：`docker compose config` 看 args 实际解析值，别信 .env 写了就生效。
+- **坑 #15：compose 插值 `${VAR:-default}` 把空值当未设置**——`.env` 写 `VITE_API_BASE_URL=`（空）会落回默认值（此前默认是硬编码**旧 IP** `http://43.143.108.114:3000/api`，被烤进生产包）。解法：默认值也改成空，让前端 `api.ts` 的相对路径回退兜底。
+- **坑 #16：aire-frontend 容器重建后 nginx 启动极慢（约 2 分钟）**，期间宿主机 nginx 反代 502——是启动瞬态非配置错误，等 healthcheck 通过即可；排障先 `docker logs` + `docker exec ps aux` 确认 nginx 进程再下结论。
+- **airE 双份 compose 目录风险**：airE 现在同时在服务器 `~/airE`（权威）与主仓库 `qifei/airE`（submodule）。rsync 主仓库**必须 `--exclude='airE'`**，否则服务器出现第二份 compose 项目，容器名（aire-*）冲突。
+- **PG18 挂载约定变更**：postgres 官方镜像 18+ 要求卷挂 `/var/lib/postgresql`（数据在版本子目录），不再是 `/var/lib/postgresql/data`；沿用旧挂载点 18 镜像会拒启。airE compose 已改；服务器 aire-postgres 卷仍是旧布局 + PG16，升级 = down → 删卷 → up（全新 init + seed）→ 恢复 dump。
 
 ### 2026-09-18: 增量部署「周边商城空状态动画 + 军航互动风洞测试子应用」（纯前端 + 容器 nginx 路由修复，零数据丢失）
 
