@@ -1,85 +1,68 @@
-import { useEffect, useState } from 'react';
-import { Search, ShoppingCart, Star, Heart } from 'lucide-react';
-import { Link } from 'react-router-dom';
-
-import Loading from '../components/Loading';
-import { useToast } from '../components/Toast';
-import { useAppSelector } from '../hooks/useStore';
-import { api } from '../services/api';
-// Import sample data
-import { sampleProducts } from '../data/aircraftData';
 import { useLanguage } from '../contexts/LanguageContext';
-import { logger } from '../utils/logger';
+
+/** 星空点位（相对场景百分比 + 闪烁延迟） */
+const STARS = [
+  { x: '8%', y: '18%', d: '0s', s: 'w-1 h-1' },
+  { x: '16%', y: '62%', d: '1.2s', s: 'w-1.5 h-1.5' },
+  { x: '26%', y: '30%', d: '2.1s', s: 'w-1 h-1' },
+  { x: '38%', y: '12%', d: '0.6s', s: 'w-1 h-1' },
+  { x: '52%', y: '58%', d: '1.8s', s: 'w-1.5 h-1.5' },
+  { x: '64%', y: '20%', d: '2.6s', s: 'w-1 h-1' },
+  { x: '76%', y: '44%', d: '0.9s', s: 'w-1 h-1' },
+  { x: '88%', y: '14%', d: '1.5s', s: 'w-1.5 h-1.5' },
+  { x: '94%', y: '52%', d: '2.9s', s: 'w-1 h-1' }
+];
+
+/** 货运运输机（侧视，机头朝右） */
+const CargoPlane = () => (
+  <svg
+    viewBox="0 0 260 110"
+    className="w-full h-auto drop-shadow-[0_14px_28px_rgba(34,211,238,0.28)]"
+    role="img"
+    aria-label="Cargo transport aircraft"
+  >
+    <defs>
+      <linearGradient id="shopPlaneBody" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stopColor="#f1f7ff" />
+        <stop offset="1" stopColor="#a9c6e6" />
+      </linearGradient>
+    </defs>
+
+    {/* 平尾 */}
+    <rect x="18" y="14" width="46" height="7" rx="3.5" fill="#8fb2d6" />
+    {/* 垂尾 */}
+    <path d="M44 56 L31 18 L47 18 L61 56 Z" fill="#c3d9f2" />
+    <path d="M36.5 34 L33.5 20 L40 20 L42.2 34 Z" fill="#22d3ee" opacity="0.85" />
+    {/* 机身（尾部上翘的货运构型） */}
+    <path
+      d="M62 55 H198 C214 55 226 61 231 69 C233 74 228 80 219 81 L94 81 C76 81 66 74 62 64 Z"
+      fill="url(#shopPlaneBody)"
+    />
+    {/* 驾驶舱风挡 */}
+    <path d="M201 58 L210 58 C217 60 222 64 225 68 L201 68 Z" fill="#16324f" />
+    {/* 舷窗 */}
+    <circle cx="176" cy="63" r="2" fill="#1e3a5f" />
+    <circle cx="185" cy="63" r="2" fill="#1e3a5f" />
+    <circle cx="194" cy="63" r="2" fill="#1e3a5f" />
+    {/* 货舱门与货箱标线 */}
+    <rect x="96" y="60" width="30" height="16" rx="3" fill="none" stroke="#7ea6cf" strokeWidth="1.5" strokeDasharray="4 3" />
+    <rect x="134" y="60" width="40" height="16" rx="3" fill="none" stroke="#7ea6cf" strokeWidth="1.5" />
+    {/* 机翼（侧视） */}
+    <rect x="102" y="41" width="74" height="13" rx="6.5" fill="#7fa7d0" />
+    {/* 发动机 */}
+    <rect x="116" y="50" width="15" height="17" rx="4" fill="#5f89b6" />
+    <rect x="146" y="50" width="15" height="17" rx="4" fill="#5f89b6" />
+    <ellipse cx="129" cy="58.5" rx="2.2" ry="5" fill="#16324f" />
+    <ellipse cx="159" cy="58.5" rx="2.2" ry="5" fill="#16324f" />
+    {/* 机身饰带 */}
+    <path d="M66 71 H216" stroke="#22d3ee" strokeWidth="4" strokeLinecap="round" opacity="0.85" />
+    {/* 尾部防撞信标 */}
+    <circle className="shop-beacon" cx="33" cy="15" r="3" fill="#f87171" />
+  </svg>
+);
 
 const Shop = () => {
   const { t } = useLanguage();
-  const [searchTerm, setSearchTerm] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
-  // Initialize with sample data
-  const [products, setProducts] = useState<any[]>(sampleProducts);
-  const [cart, setCart] = useState<any[]>([]);
-  const [loading, setLoading] = useState(false);
-  const { error, success } = useToast();
-  const isLoggedIn = useAppSelector((state) => Boolean(state.auth.token));
-
-  // Updated categories based on the image provided
-  const categories = ['ALL', t('模拟飞行设备', 'Flight Simulation Equipment'), t('精致航空模型', 'Exquisite Aircraft Models'), t('飞行员服饰', 'Pilot Apparel')];
-
-  useEffect(() => {
-    const fetchData = async () => {
-      try {
-        // Use sample data instead of API for demo purposes
-        // const response = await api.get('/products');
-        // setProducts(response.data);
-        setProducts(sampleProducts);
-
-        if (isLoggedIn) {
-          try {
-            const cartRes = await api.get('/cart');
-            setCart(cartRes.data);
-          } catch (e) {
-            logger.debug('Cart fetch failed, using local cart', e);
-          }
-        }
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchData();
-  }, [isLoggedIn]);
-
-  const filteredProducts = products.filter((product) => {
-    // Map translated categories back to original for comparison
-    const categoryMap: Record<string, string> = {
-      [t('模拟飞行设备', 'Flight Simulation Equipment')]: '模拟飞行设备',
-      [t('精致航空模型', 'Exquisite Aircraft Models')]: '精致航空模型',
-      [t('飞行员服饰', 'Pilot Apparel')]: '飞行员服饰'
-    };
-    const originalCategory = categoryMap[selectedCategory] || selectedCategory;
-    const matchesCategory = selectedCategory === 'ALL' || product.category === originalCategory;
-    const matchesSearch = product.name.toLowerCase().includes(searchTerm.toLowerCase());
-    return matchesCategory && matchesSearch;
-  });
-
-  const addToCart = async (productId: number) => {
-    if (!isLoggedIn) {
-      error(t('请先登录后再添加购物车', 'Please login before adding to cart'));
-      return;
-    }
-    try {
-      await api.post('/cart/add', { productId, quantity: 1 });
-      const cartRes = await api.get('/cart');
-      setCart(cartRes.data);
-      success(t('已加入购物车', 'Added to cart'));
-    } catch (err: any) {
-      // Fallback for demo
-      success(t('已加入购物车 (演示模式)', 'Added to cart (Demo Mode)'));
-      setCart([...cart, { productId, quantity: 1 }]);
-      // error(err?.message || t('加入购物车失败', 'Failed to add to cart'));
-    }
-  };
-
-  const isInCart = (productId: number) => cart.some((item) => item.productId === productId);
 
   return (
     <div className="min-h-screen pt-24 pb-16">
@@ -90,144 +73,69 @@ const Shop = () => {
             <h1 className="text-5xl md:text-6xl font-bold mb-6">
               <span className="gradient-text">{t('周边商城', 'Shop')}</span>
             </h1>
-            <p className="text-xl text-gray-400 max-w-2xl mx-auto mb-8">
+            <p className="text-xl text-gray-400 max-w-2xl mx-auto">
               {t('精选航空航天周边商品', 'Featured Aerospace Merchandise')}
             </p>
-
-            {/* 搜索框 */}
-            <div className="max-w-2xl mx-auto">
-              <div className="relative">
-                <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-                <input
-                  type="search"
-                  inputMode="search"
-                  placeholder={t('搜索商品...', 'Search products...')}
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  className="w-full pl-12 pr-4 py-4 glass-effect rounded-full focus:outline-none focus:ring-2 focus:ring-cyan-400 text-white"
-                />
-              </div>
-            </div>
           </div>
         </div>
       </section>
 
-      {/* 分类筛选 */}
-      <section className="py-8">
-        <div className="container mx-auto px-4">
-          <div className="flex flex-wrap justify-center gap-3">
-            {categories.map((category) => (
-              <button
-                key={category}
-                onClick={() => setSelectedCategory(category)}
-                className={`px-6 py-2 rounded-full font-medium transition-all ${selectedCategory === category
-                  ? 'bg-gradient-to-r from-cyan-500 to-purple-500 text-white'
-                  : 'glass-effect text-gray-400 hover:text-white'
-                  }`}
-              >
-                {category === 'ALL' ? t('全部商品', 'All Products') : category}
-              </button>
-            ))}
+      {/* 货品在途 · 上线预告动画 */}
+      <section className="container mx-auto px-4">
+        <div className="shop-scene relative h-[340px] md:h-[400px] rounded-3xl glass-effect overflow-hidden">
+          {/* 星空 */}
+          {STARS.map((star, i) => (
+            <span
+              key={i}
+              className={`shop-star absolute ${star.s} rounded-full bg-white`}
+              style={{ left: star.x, top: star.y, animationDelay: star.d }}
+            />
+          ))}
+
+          {/* 底部地平线辉光 */}
+          <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-cyan-500/10 to-transparent pointer-events-none" />
+
+          {/* 漂移云层 */}
+          <div className="shop-cloud-1 absolute top-[44%] w-44 h-11 rounded-full bg-white/[0.06] blur-md" />
+          <div className="shop-cloud-2 absolute top-[18%] w-28 h-8 rounded-full bg-white/[0.05] blur-md" />
+          <div className="shop-cloud-3 absolute top-[56%] w-56 h-12 rounded-full bg-white/[0.04] blur-lg" />
+
+          {/* 运输机（横穿 + 起伏 + 航迹） */}
+          <div className="shop-fly absolute top-[26%] left-0 w-40 md:w-52">
+            <div className="shop-bob relative">
+              <div
+                className="shop-trail absolute right-full top-1/2 -translate-y-1/2 w-48 md:w-72 h-[2px]"
+                style={{
+                  maskImage: 'linear-gradient(to right, transparent, black 80%)',
+                  WebkitMaskImage: 'linear-gradient(to right, transparent, black 80%)'
+                }}
+              />
+              <CargoPlane />
+            </div>
+          </div>
+
+          {/* 提示文案 */}
+          <div className="absolute inset-x-0 bottom-7 md:bottom-9 px-6 text-center">
+            <span className="shop-rise inline-flex items-center gap-2 px-4 py-1.5 rounded-full glass-effect text-[11px] md:text-xs tracking-[0.3em] text-cyan-300 font-mono">
+              <span className="shop-beacon w-2 h-2 rounded-full bg-cyan-400" />
+              CARGO IN TRANSIT
+            </span>
+            <h2 className="shop-rise shop-rise-2 mt-4 text-xl md:text-3xl font-bold">
+              <span className="gradient-text">
+                {t('我们准备的货品还在运输机上', 'Our goods are still on the cargo plane')}
+              </span>
+            </h2>
+            <p className="shop-rise shop-rise-3 mt-3 text-gray-400 text-sm md:text-base inline-flex items-center justify-center">
+              {t('稍后会上线', 'Launching soon')}
+              <span className="shop-dot ml-2 inline-flex items-end gap-1">
+                <span className="w-1.5 h-1.5 rounded-full bg-cyan-400" />
+                <span className="shop-dot-2 w-1.5 h-1.5 rounded-full bg-cyan-400" />
+                <span className="shop-dot-3 w-1.5 h-1.5 rounded-full bg-cyan-400" />
+              </span>
+            </p>
           </div>
         </div>
       </section>
-
-      {/* 商品列表 */}
-      <section className="py-12">
-        <div className="container mx-auto px-4">
-          {loading ? (
-            <Loading />
-          ) : (
-            <div className="grid md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-              {filteredProducts.map((product, index) => (
-                <div
-                  key={product.id}
-                  className="aircraft-card glass-effect rounded-2xl overflow-hidden"
-                >
-                  <div className="relative h-56 overflow-hidden group">
-                    <img
-                      src={
-                        (Array.isArray(product.images) && product.images[0]) ||
-                        'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=800&q=80'
-                      }
-                      alt={product.name}
-                      loading="lazy"
-                      className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
-                    />
-                    <button className="absolute top-4 right-4 w-11 h-11 glass-effect rounded-full flex items-center justify-center hover:bg-red-500/50 active:bg-red-500/70 transition-colors">
-                      <Heart className="w-5 h-5" />
-                    </button>
-                    <div className="absolute bottom-4 left-4">
-                      <span className="px-3 py-1 bg-cyan-500 text-white text-xs font-semibold rounded-full">
-                        {product.category}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="p-5">
-                    <div className="flex items-center gap-1 mb-2">
-                      {[...Array(5)].map((_, i) => (
-                        <Star key={i} className="w-4 h-4 text-yellow-400 fill-yellow-400" />
-                      ))}
-                      <span className="text-xs text-gray-400 ml-1">4.9</span>
-                    </div>
-
-                    <h3 className="text-lg font-bold mb-2 line-clamp-1">{product.name}</h3>
-                    <p className="text-gray-400 text-sm mb-4 line-clamp-2">{product.description}</p>
-
-                    <div className="flex items-center justify-between mb-4">
-                      <div>
-                        <span className="text-2xl font-bold text-cyan-400">¥{product.price}</span>
-                        <span className="text-xs text-gray-500 ml-2">{t('库存', 'Stock')}: {product.stock}</span>
-                      </div>
-                    </div>
-
-                    <button
-                      onClick={() => addToCart(product.id)}
-                      disabled={isInCart(product.id)}
-                      className={`w-full py-3 rounded-xl font-medium transition-all flex items-center justify-center gap-2 ${isInCart(product.id)
-                        ? 'bg-green-500 text-white cursor-default'
-                        : 'bg-gradient-to-r from-cyan-500 to-purple-500 text-white hover:shadow-lg hover:shadow-cyan-500/50'
-                        }`}
-                    >
-                      {isInCart(product.id) ? (
-                        <>
-                          <ShoppingCart className="w-5 h-5" />
-                          {t('已加入购物车', 'In Cart')}
-                        </>
-                      ) : (
-                        <>
-                          <ShoppingCart className="w-5 h-5" />
-                          {t('加入购物车', 'Add to Cart')}
-                        </>
-                      )}
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {filteredProducts.length === 0 && (
-            <div className="text-center py-20">
-              <p className="text-gray-400 text-lg">{t('没有找到匹配的商品', 'No matching products found')}</p>
-            </div>
-          )}
-        </div>
-      </section>
-
-      {/* 购物车悬浮按钮 */}
-      {cart.length > 0 && (
-        <Link
-          to="/cart"
-          className="fixed bottom-4 right-4 md:bottom-8 md:right-8 w-12 h-12 md:w-16 md:h-16 bg-gradient-to-r from-cyan-500 to-purple-500 rounded-full flex items-center justify-center shadow-lg hover:scale-110 transition-transform z-50"
-        >
-          <ShoppingCart className="w-5 h-5 md:w-6 md:h-6 text-white" />
-          <span className="absolute -top-1 -right-1 w-5 h-5 md:w-6 md:h-6 bg-red-500 rounded-full text-white text-[10px] md:text-xs flex items-center justify-center font-bold">
-            {cart.length}
-          </span>
-        </Link>
-      )}
     </div>
   );
 };
