@@ -1,0 +1,104 @@
+{
+  "points": [
+    {
+      "id": "why_windtunnel",
+      "icon": "🌬️",
+      "title": { "zh": "为什么要做风洞实验？", "en": "Why Test in a Wind Tunnel?" },
+      "text": {
+        "zh": "小朋友，你有没有想过：科学家怎么知道一架新飞机飞得稳不稳呢？总不能每次都造一架真飞机上天去试吧，那样又危险又昂贵！于是工程师发明了风洞：让飞机模型安安静静地待着，用巨大的风扇制造人造大风呼呼地吹向它。飞机在天上飞，是飞机穿过空气；风洞里，是空气吹过飞机，效果是一样的！这样科学家就能在地面上安全地、反复地做实验，把飞机设计得又稳又快。",
+        "en": "Have you ever wondered how scientists know whether a new plane flies safely? They can't build a real plane and try it in the sky every time. That would be dangerous and very expensive! So engineers invented the wind tunnel: the aircraft model sits still, while giant fans blow strong artificial wind at it. A plane flying in the sky moves through the air; in a wind tunnel, the air moves past the plane. The result is the same! This way, scientists can test safely on the ground, again and again, to make planes steady and fast."
+      },
+      "audio": { "zh": "kp01_why_windtunnel_zh.mp3", "en": "kp01_why_windtunnel_en.mp3" }
+    },
+    {
+      "id": "lift",
+      "icon": "🪽",
+      "title": { "zh": "飞机为什么能飞起来？", "en": "How Do Wings Make Lift?" },
+      "text": {
+        "zh": "飞机那么重，为什么能飞上蓝天呢？秘密就藏在机翼里！机翼的上面鼓鼓的，下面比较平。空气流过时，上方的空气要绕弯路、跑得更快；下方的空气跑得慢。科学家伯努利发现：空气跑得越快，压它身上的力就越小。于是机翼下方的大气压力更强，把飞机往上托，这个向上的力就叫升力。当升力大于飞机的重力时，飞机就嗖地一下飞起来啦！你可以把风速调大，看看右边的升力数字变大。",
+        "en": "Planes are so heavy, so how do they fly? The secret is in the wings! The top of a wing is curved and the bottom is flatter. As air flows past, the air on top travels a longer path and moves faster; the air below moves slower. A scientist named Bernoulli discovered that faster air pushes with less pressure. So the higher pressure under the wing pushes the plane upward. That upward force is called lift. When lift is bigger than the plane's weight, the plane rises into the sky! Try increasing the wind speed and watch the lift number grow."
+      },
+      "audio": { "zh": "kp02_lift_zh.mp3", "en": "kp02_lift_en.mp3" }
+    },
+    {
+      "id": "aoa",
+      "icon": "📐",
+      "title": { "zh": "什么是攻角？", "en": "What Is the Angle of Attack?" },
+      "text": {
+        "zh": "你放过风筝吗？风筝要斜斜地迎着风，才能飞得又高又稳。飞机的机翼也一样！机翼前缘与来流方向的夹角，叫做攻角。一般来说，攻角变大，升力也会跟着变大。但攻角不能太大哦！超过某个角度，机翼上方的空气会乱成一团，升力反而突然下降。你可以拖动左边面板里的攻角滑块，从零慢慢加到三十度，仔细观察升力曲线先上升、后拐弯下降的过程。",
+        "en": "Have you ever flown a kite? A kite must tilt into the wind to climb high and steady. Airplane wings work the same way! The angle between the wing's front edge and the oncoming wind is called the angle of attack. Usually, a bigger angle of attack makes more lift. But it can't be too big! Past a certain angle, the air above the wing turns into a messy swirl, and lift suddenly drops. Try dragging the angle-of-attack slider in the left panel from zero up to thirty degrees, and watch the lift curve rise, bend over, and fall."
+      },
+      "audio": { "zh": "kp03_aoa_zh.mp3", "en": "kp03_aoa_en.mp3" }
+    },
+    {
+      "id": "drag",
+      "icon": "🧗",
+      "title": { "zh": "阻力：空中的拦路虎", "en": "Drag: The Invisible Blocker" },
+      "text": {
+        "zh": "你迎着大风骑自行车时，有没有感觉风在往后拽你？这就是空气的阻力！飞机飞得越快，阻力就越大，还会让飞机浪费很多燃油。工程师想了许多办法减小阻力：把机身做得光滑流畅，把表面打磨平整。不过，阻力也不全是坏家伙哦！跳伞运动员的降落伞，就是故意利用巨大的空气阻力，才能让人慢悠悠、安全地落地。",
+        "en": "When you ride a bike against a strong wind, do you feel the wind pulling you backward? That is air drag! The faster a plane flies, the bigger the drag becomes, and drag wastes lots of fuel. Engineers have many tricks to reduce drag: they make the body smooth and streamlined, and polish the surface. But drag isn't always the bad guy! A skydiver's parachute deliberately uses huge air drag to float people down slowly and safely."
+      },
+      "audio": { "zh": "kp04_drag_zh.mp3", "en": "kp04_drag_en.mp3" }
+    },
+    {
+      "id": "wingtip_vortex",
+      "icon": "🌀",
+      "title": { "zh": "翼尖涡：看不见的小旋风", "en": "Wingtip Vortices: Spiral Whirls" },
+      "text": {
+        "zh": "飞机飞行时，机翼下面压力大、上面压力小，调皮的空气会从翼尖偷偷绕到上面去，形成两股旋转的小旋风，这就是翼尖涡。大飞机的翼尖涡特别厉害，能在空中持续好几分钟，后面跟着的小飞机要是撞上，会颠簸得像坐过山车！所以机场里飞机起飞要隔开一段时间。现在点击顶部的涡流模式，你就能亲眼看见这两股小旋风啦。",
+        "en": "When a plane flies, pressure under the wing is high and pressure above is low. Sneaky air curls around the wingtips from below to above, forming two spinning whirls called wingtip vortices. On big planes these whirls are strong and can last for minutes. If a small plane behind flies into them, it bumps around like a roller coaster! That's why planes wait between takeoffs at airports. Click the Vorticity mode at the top, and you can see the two whirls with your own eyes!"
+      },
+      "audio": { "zh": "kp05_wingtip_vortex_zh.mp3", "en": "kp05_wingtip_vortex_en.mp3" }
+    },
+    {
+      "id": "stall",
+      "icon": "🪂",
+      "title": { "zh": "什么是失速？", "en": "What Is a Stall?" },
+      "text": {
+        "zh": "飞机并不是攻角越大飞得越好。当攻角太大时，机翼上方的气流会跟不上队伍，纷纷离开机翼表面，乱成一团，这叫做气流分离。这时候升力突然下降，飞机就像泄了气的皮球往下掉，这就是失速！飞行员都要学会避免失速。想亲眼看看吗？先应用左边的接近失速预设，再观察右边的当前气动现象说明，看看飞机发生了什么。",
+        "en": "A bigger angle of attack is not always better. When the angle is too large, the air above the wing can't keep up, leaves the wing surface, and turns into a mess. This is called flow separation. Lift suddenly drops, and the plane sinks like a deflated balloon. That is a stall! Pilots must learn to avoid stalling. Want to see it? Apply the Near-stall preset on the left, then read the current phenomenon panel on the right to see what happens."
+      },
+      "audio": { "zh": "kp06_stall_zh.mp3", "en": "kp06_stall_en.mp3" }
+    },
+    {
+      "id": "mach",
+      "icon": "💥",
+      "title": { "zh": "音速、马赫数与音障", "en": "Sound Speed, Mach and the Sonic Wall" },
+      "text": {
+        "zh": "声音在空气里跑得飞快，每秒大约三百四十米，一秒钟就能绕操场跑一圈多！飞机速度与音速的比值，叫做马赫数。马赫数等于一，表示和声音跑得一样快；大于一就是超音速啦。当飞机接近音速时，空气来不及让路，会在机头前挤出一堵看不见的空气墙，叫做激波，阻力猛增，这就是著名的音障。把风速慢慢拉到三百四十米每秒，看看马赫数表的变化吧！",
+        "en": "Sound travels through air at about three hundred forty meters every second. That's more than a lap around a school track in just one second! The ratio of a plane's speed to the speed of sound is called the Mach number. Mach one means flying as fast as sound; above one is supersonic! As a plane nears the speed of sound, air can't get out of the way fast enough and piles up into an invisible wall called a shock wave. Drag shoots up. This is the famous sound barrier. Slowly raise the wind speed to three hundred forty meters per second and watch the Mach gauge!"
+      },
+      "audio": { "zh": "kp07_mach_zh.mp3", "en": "kp07_mach_en.mp3" }
+    },
+    {
+      "id": "tunnel_parts",
+      "icon": "🌀",
+      "title": { "zh": "风洞里都有什么？", "en": "What's Inside a Wind Tunnel?" },
+      "text": {
+        "zh": "一座风洞就像一条会呼吸的大管道！最前面是收缩段，越走越窄，把气流挤快；中间是测试段，飞机模型就放在这里，四壁透明方便观察；后面是扩散段，让风慢慢安静下来；最末端是巨大的风扇，负责把风抽动起来。一百多年前，莱特兄弟就是用自制的小风洞测试了两百多种机翼形状，才造出了世界上第一架飞机！拖动画面看看我们这座数字风洞的每个部分吧。",
+        "en": "A wind tunnel is like a giant breathing tube! At the front is the contraction section, which gets narrower and squeezes the air faster. In the middle is the test section, where the aircraft model sits behind transparent walls for watching. Behind it, the diffuser lets the wind calm down. At the very end, huge fans pull the air through. Over one hundred years ago, the Wright brothers tested more than two hundred wing shapes in their homemade wind tunnel, and then built the world's first airplane! Drag the scene to explore each part of our digital wind tunnel."
+      },
+      "audio": { "zh": "kp08_tunnel_parts_zh.mp3", "en": "kp08_tunnel_parts_en.mp3" }
+    },
+    {
+      "id": "stealth",
+      "icon": "🫥",
+      "title": { "zh": "隐身飞机的秘密", "en": "The Secret of Stealth" },
+      "text": {
+        "zh": "我们的歼-35 是一架隐身舰载机。隐身可不是真的看不见，而是让雷达看不清！雷达像一支巨大的手电筒，发出看不见的电磁波，照到飞机就会反射回去。隐身飞机的外形棱棱角角，把电磁波反射到四面八方，偏偏不反射回雷达；机身还涂着特殊材料，能吃掉一部分电磁波。这样一来，雷达屏幕上飞机就只剩一个小小的亮点啦。",
+        "en": "Our J-35 is a stealthy carrier fighter. Stealth doesn't mean invisible; it means hard for radar to see! Radar works like a giant flashlight, sending out invisible radio waves that bounce off planes. A stealth plane has many angled surfaces that bounce the waves away in all directions, except back toward the radar. Its special skin coating also absorbs some of the waves. So on a radar screen, the plane shrinks to a tiny dot!"
+      },
+      "audio": { "zh": "kp09_stealth_zh.mp3", "en": "kp09_stealth_en.mp3" }
+    },
+    {
+      "id": "carrier",
+      "icon": "🚢",
+      "title": { "zh": "舰载机的独门绝技", "en": "Superpowers of Carrier Planes" },
+      "text": {
+        "zh": "歼-35 住在航空母舰上，可航母的甲板只有机场跑道的十分之一长，怎么办？舰载机有三样独门绝技！第一，起飞时弹射器用力推一把，机身前的弹射牵引杆就是它的挂钩；第二，降落时放下尾钩，钩住甲板上的阻拦索，像拉紧的缰绳一样急刹车；第三，机翼可以向上折叠，像小鸟收拢翅膀，节省甲板空间。双击机翼、尾钩这些部件，就能凑近观察它们的模样！",
+        "en": "The J-35 lives on an aircraft carrier, but a carrier deck is only about one-tenth as long as an airport runway. How does it manage? Carrier planes have three superpowers! First, at takeoff, a catapult gives a mighty push. The launch bar on the nose is the hook that grabs it. Second, at landing, the tail hook reaches out and catches a steel cable on the deck, like reins braking a horse. Third, the wings fold up like a bird folding its wings to save deck space. Double-click the wings or the tail hook to zoom in and see them!"
+      },
+      "audio": { "zh": "kp10_carrier_zh.mp3", "en": "kp10_carrier_en.mp3" }
+    }
+  ]
+}

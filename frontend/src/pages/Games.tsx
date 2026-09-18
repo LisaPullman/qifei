@@ -1,4 +1,4 @@
-import { Plane, Shield, Target } from 'lucide-react';
+import { Plane, Wind, Target } from 'lucide-react';
 import { useLanguage } from '../contexts/LanguageContext';
 
 const Games = () => {
@@ -24,19 +24,20 @@ const Games = () => {
         {
             id: 2,
             name: {
-                zh: "国防知识挑战",
-                en: "Defense Knowledge Challenge"
+                zh: "风洞测试",
+                en: "Wind Tunnel Test"
             },
             description: {
-                zh: "学习国防知识，增强爱国意识，守护蓝天",
-                en: "Learn defense knowledge, strengthen patriotism, guard the blue sky"
+                zh: "歼-35 舰载机 3D 数字风洞，探索空气动力学的奥秘",
+                en: "J-35 3D digital wind tunnel — explore the science of aerodynamics"
             },
-            icon: <Shield className="w-8 h-8 text-emerald-400" />,
+            icon: <Wind className="w-8 h-8 text-emerald-400" />,
             color: "from-emerald-500 to-teal-500",
             status: {
-                zh: "立即开始",
-                en: "Play Now"
-            }
+                zh: "开始体验",
+                en: "Start Experience"
+            },
+            link: "/windtunnel/"
         },
         {
             id: 3,
@@ -83,9 +84,20 @@ const Games = () => {
                                 {t(game.description.zh, game.description.en)}
                             </p>
 
-                            <button className={`w-full py-3 rounded-xl font-medium bg-gradient-to-r ${game.color} opacity-90 hover:opacity-100 transition-opacity`}>
-                                {t(game.status.zh, game.status.en)}
-                            </button>
+                            {game.link ? (
+                                <a
+                                    href={game.link}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className={`block w-full py-3 rounded-xl font-medium bg-gradient-to-r ${game.color} opacity-90 hover:opacity-100 hover:shadow-lg hover:shadow-emerald-500/30 transition-all`}
+                                >
+                                    {t(game.status.zh, game.status.en)}
+                                </a>
+                            ) : (
+                                <button className={`w-full py-3 rounded-xl font-medium bg-gradient-to-r ${game.color} opacity-90 hover:opacity-100 transition-opacity`}>
+                                    {t(game.status.zh, game.status.en)}
+                                </button>
+                            )}
                         </div>
                     ))}
                 </div>

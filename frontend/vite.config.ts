@@ -57,7 +57,9 @@ export default defineConfig({
         // deployed React bundle invisible to users until the next SW update cycle.
         // Nginx already supplies the SPA fallback, while static assets stay offline-ready.
         globPatterns: ['**/*.{js,css,ico,png,svg,woff2,woff,ttf,eot}'],
-        globIgnores: ['**/node_modules/**', '**/dist/**'],
+        // windtunnel/ 是独立子应用（歼-35 数字风洞），不纳入主站预缓存，
+        // 避免 three.js 大包拖慢主 SW 更新；其资源走常规 HTTP 加载。
+        globIgnores: ['**/node_modules/**', '**/dist/**', '**/windtunnel/**'],
         navigateFallback: null,
         maximumFileSizeToCacheInBytes: 10 * 1024 * 1024, // 10MB
         runtimeCaching: [
