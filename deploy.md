@@ -1,6 +1,6 @@
 # 部署记录 (Qifei + AirE)
 
-最后更新: 2026-09-15
+最后更新: 2026-09-18
 服务器: 1.117.58.243 (Ubuntu Server 24.04 LTS)
 用户: `ubuntu`
 主域名: `jsqfhk.com` / `www.jsqfhk.com`（HTTPS，Let's Encrypt；`en.jsqfhk.com` 预留给 airE，证书待 DNS 生效后补签）
@@ -540,6 +540,64 @@ curl -sf http://1.117.58.243:3000/health
 ---
 
 ## 更新记录
+
+### 2026-09-18: 增量部署「周边商城空状态动画 + 军航互动风洞测试子应用」（纯前端 + 容器 nginx 路由修复，零数据丢失）
+
+**本次部署内容（纯前端，backend/数据库零改动）：**
+- **周边商城**：`/shop` 页下架全部示例商品（商品网格/搜索/分类/购物车逻辑全删），替换为「货品在途」纯 CSS 动画（SVG 运输机横穿 + 航迹/云层/星光/信标），文案「我们准备的货品还在运输机上，稍后会上线」，中英双语。涉及 `frontend/src/pages/Shop.tsx`、`frontend/src/styles/global.css`（新增 `shop-*` 关键帧，含 prefers-reduced-motion 降级）。
+- **军航互动**：`/games` 页「国防知识挑战」卡片替换为「风洞测试」，按钮「开始体验」→ 新标签打开 `/windtunnel/`（歼-35 Web 3D 数字风洞，根目录 `windtunnel-j35/` 项目）。
+- **风洞子应用集成方式**：`windtunnel-j35/dist/`（Vite `base: './'` 相对路径构建）整体复制到 `frontend/public/windtunnel/`，随主站 `npm run build` 打进 `frontend/dist/windtunnel/`，由**容器内 nginx** 直接静态托管。主站 PWA（`vite.config.ts`）`globIgnores` 增加 `**/windtunnel/**`，避免 three.js 大包（650 KB）进主 SW 预缓存。涉及 `frontend/src/pages/Games.tsx`、`frontend/vite.config.ts`、`frontend/public/windtunnel/**`。
+- **容器 nginx 路由修复（坑 #12）**：`frontend/nginx.conf` 的 `try_files $uri /index.html` 改为 `try_files $uri $uri/ /index.html`——原配置下目录型 URL `/windtunnel/`（非文件）直接落到 SPA 回退 `index.html`，React Router 渲染 404。宿主机 nginx 无需改动（`location /` 全量反代 127.0.0.1:8080，URI 原样透传）。
+- 顺带修复本地构建阻塞：`frontend/package.json` 声明的 `read-excel-file`（Admin.tsx 依赖）此前未安装，`pnpm install` 补装。
+
+**数据库处理：** 无 schema 变更、无迁移。部署前按惯例 dump 到本地项目根 `server_backup_20260918.sql`（2.1 MB / 46 COPY 块）作安全网；`--no-deps` 仅重建 frontend 容器，backend/db/redis 全程未动。
+
+**关键操作步骤（可复现）：**
+
+```bash
+PASSWORD='nf27)hE{X?Pr'
+HOST=ubuntu@1.117.58.243
+SSHE() { sshpass -p "$PASSWORD" ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "$HOST" "$1"; }
+
+# 0) 本地构建前端（坑 #10 防御性空值覆盖 + 自检）
+cd frontend && VITE_API_BASE_URL= npm run build && cd ..
+grep -o 'http://localhost:4000[^"]' frontend/dist/assets/index-*.js   # 应为空
+
+# 1) 备份服务器库到项目根
+SSHE "docker exec aerospace-db pg_dump -U postgres -d aerospace --no-owner --clean --if-exists 2>/dev/null" \
+  > server_backup_20260918.sql
+
+# 2) rsync（在 2026-09-15 排除清单基础上追加 windtunnel-j35/dist 与 tests——dist 已嵌入 frontend/public/windtunnel）
+rsync -az --exclude='.git' --exclude='node_modules' --exclude='.DS_Store' \
+  --exclude='.claude' --exclude='.kiro' --exclude='.playwright-mcp' \
+  --exclude='.env' --exclude='dev-dist' --exclude='backend/dist' \
+  --exclude='backend/uploads' --exclude='data/uploads' \
+  --exclude='pic' --exclude='SQL' --exclude='server_backup_*.sql' --exclude='deploy.md' \
+  --exclude='windtunnel-j35/dist' --exclude='windtunnel-j35/tests' \
+  -e "sshpass -p '$PASSWORD' ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null" \
+  ./ $HOST:~/qifei/
+
+# 3) 重建 frontend 镜像（nginx.conf + dist 均 COPY 进镜像）+ 仅重建 frontend 容器
+SSHE "cd ~/qifei && sudo docker compose build frontend"
+SSHE "cd ~/qifei && sudo docker compose up -d --no-deps --force-recreate frontend"
+
+# 4) 验证
+curl -sf https://jsqfhk.com/health
+curl -s https://jsqfhk.com/windtunnel/ | grep -o '<title>[^<]*</title>'   # → 数字风洞 · 歼-35 舰载机
+curl -s http://1.117.58.243/windtunnel/ | grep -o '<title>[^<]*</title>'  # IP 兜底同样生效
+```
+
+**验证结果：**
+- 4 容器全 healthy；backend/db/redis 未动（backend uptime 连续 2 天+，db/redis Up 8 weeks）。
+- `/windtunnel/` 经 HTTPS 域名与 IP:80 两条入口均返回风洞页（本地 Docker 曾复现 404，系坑 #12，修复后两环境一致）；风洞 JS（643 KB）与音频 mp3 均 200。
+- 主 bundle 含商城动画新文案（`grep -c 运输机` = 1）；`/games`、`/shop` SPA 路由正常。
+- **数据零丢失**：部署前后行数一致——users=3 / students=68 / exam_questions=181 / exam_results=35890 / exam_attempts=3646。
+
+**注意事项 / 踩坑（本次新增）：**
+- **坑 #12：容器 nginx `try_files` 缺 `$uri/`，目录型子应用 404。** `try_files $uri /index.html` 对目录 URL（如 `/windtunnel/`）判定 $uri 非文件后直接跳 SPA 回退，React Router 渲染 404。修复：`try_files $uri $uri/ /index.html`（`$uri/` 分支走 index 指令命中目录内 index.html）。**注意**：改 `frontend/nginx.conf` 或 `frontend/dist` 后必须 `docker compose build frontend` 重建镜像（两者都 COPY 进镜像，非卷挂载）。
+- **风洞子应用后续更新流程**：改 `windtunnel-j35/` 源码 → 其目录内 `npm run build` → `cp -R windtunnel-j35/dist/* frontend/public/windtunnel/` → 主站 `frontend` 内 `npm run build` → 重新部署 frontend。风洞 `vite.config.js` 的 `base: './'` 保证其资源相对路径引用，挂任意子路径均可运行，勿改。
+- **主站 PWA 与子应用隔离**：`**/windtunnel/**` 已在 `globIgnores`，风洞资源不进主 SW 预缓存（否则每次主站 SW 更新都要重下 650 KB three.js）；风洞页面自身不受主站 SW 影响（`navigateFallback: null`，导航请求不拦截）。
+- rsync 追加排除 `windtunnel-j35/dist`、`windtunnel-j35/tests`：dist 已通过 `frontend/public/windtunnel` 通道进镜像，单独再传是冗余；`node_modules` 排除规则（按目录名匹配任意层级）已覆盖 `windtunnel-j35/node_modules`。
 
 ### 2026-09-15: 增量部署「赛事报名模块」全栈上线（schema 迁移 + 宿主机 nginx 路由/限流，零数据丢失）
 
