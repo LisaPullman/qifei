@@ -86,6 +86,10 @@ services:
     depends_on:
       backend:
         condition: service_started
+    volumes:
+      # 上帝之眼（GEV）静态产物：vite build（base=/geye/）后由容器 nginx
+      # 直接托管在 /geye/ 子路径，卷挂载避免 ~200MB 产物烤进 frontend 镜像
+      - ./gods-eye-view/dist:/usr/share/nginx/html/geye:ro
     ports:
       - '127.0.0.1:${FRONTEND_PORT:-8080}:80'
     healthcheck:

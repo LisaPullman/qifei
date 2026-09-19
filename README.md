@@ -101,6 +101,10 @@
 - **活动报名**：活动信息发布与在线报名
 - **奖项管理**：荣誉证书与奖项发放
 
+### 🕹️ 军航互动（`/games`）
+- **风洞测试**：歼-35 舰载机 3D 数字风洞（`/windtunnel/`，根目录 `windtunnel-j35/` 子项目）
+- **上帝之眼（GEV，2026-09）**：Cesium 3D 实时地球态势 — 全球航班（ADS-B）、卫星轨道、船舶（AIS）、地震、火箭发射等公开数据图层（`/geye/`，`gods-eye-view/` git submodule，Docker 构建纯静态产物，无运行时进程）
+
 ### 🌐 内容与运营
 - 新闻资讯、合作伙伴展示
 - 全局搜索、消息通知（未读计数 / 标记已读）
@@ -598,6 +602,26 @@ cp .env.example .env
 # 3. 构建前端静态文件（frontend/Dockerfile.simple 会将 dist 打包进 Nginx）
 cd frontend && npm ci && npm run build && cd ..
 
+# 3.1（可选）构建「上帝之眼」GEV 静态产物（Node 24.14+/26，Docker 内构建，约 30MB）
+#     未构建时 /geye/ 不可用，主站其余功能不受影响
+docker build -f gods-eye-view/Dockerfile.build -t godeye:builder-full --target builder gods-eye-view
+docker create --name godeye-extract godeye:builder-full sleep 1
+docker cp godeye-extract:/build/dist ./gods-eye-view/dist && docker rm godeye-extract
+#     ⚠️ GEV 产物以 bind mount 挂进 frontend 容器：若采用「删目录重建」方式更新 dist，
+#     需 `docker restart aerospace-frontend` 重新解析挂载（inode 变化），否则 /geye/ 403
+#
+# 3.2（推荐）天地图底图 — 国内稳定的卫星影像 + 中文路名注记
+#     key 申请：https://cloudcenter.tianditu.gov.cn（免费，「创建新应用」→ 应用类型选「浏览器端」；
+#     旧教程的 console.tianditu.gov.cn 域名已废弃）
+#     带 key 重建（无 key 时回退 Esri Satellite，行为不变）：
+# docker build --build-arg TIANDITU_TOKEN=你的32位key \
+#   -f gods-eye-view/Dockerfile.build -t godeye:builder-full --target builder gods-eye-view
+#     然后重复上面的 extract 步骤即可，启动底图自动变为天地图卫星+街道标注
+#     ⚠️ 域名白名单（天地图控制台 → 我的应用 → 设置）：当前配置
+#     jsqfhk.com,www.jsqfhk.com,127.0.0.1 — 生产域名 ✓；
+#     本地看天地图效果请访问 http://127.0.0.1:8080/geye/（localhost 不在白名单，
+#     会自动降级 Esri——瓦片失败自动回退是预期保护行为，threshold=4）
+
 # 4. 启动数据库并初始化 schema
 docker compose up -d db redis
 docker compose run --rm backend npx prisma migrate deploy
@@ -886,6 +910,13 @@ qifei/
 │   ├── index.html  package.json  tsconfig*.json
 │
 ├── nginx/                         # 反向代理配置（可选 with-nginx profile）
+├── airE/                          # 航空英语子应用（git submodule → LisaPullman/airE，
+│                                 #   /aire/ 子路径，端口 3000，独立 compose 栈）
+├── windtunnel-j35/                # 歼-35 3D 数字风洞（dist 复制进 frontend/public/windtunnel/，
+│                                 #   由 frontend 容器托管 /windtunnel/）
+├── gods-eye-view/                 # 上帝之眼 GEV（git submodule → bilawalsidhu/gods-eye-view，
+│                                 #   Cesium 3D 实时地球；Dockerfile.build 产出纯静态 dist，
+│                                 #   frontend 容器卷挂载托管 /geye/，启动视角苏州）
 ├── SQL/                           # 数据库 SQL（schema / backup / 扩展表 /
 │                                 #   asfc 题库，含 README）
 ├── docs/                          # 业务文档（ASFC 试卷、题库、教练员履历 .docx）
@@ -933,6 +964,19 @@ chore:    构建 / 工具链相关
 ---
 
 ## 📝 更新日志
+
+### 2026-09-19 — 军航互动接入「上帝之眼」（God's Eye View）
+
+- **子模块**：`gods-eye-view/`（GEV，Cesium 1.124 实时 3D 地球态势控制台）以 git submodule 接入（上游 `bilawalsidhu/gods-eye-view`，锁定 commit）。
+- **构建**：新增 `gods-eye-view/Dockerfile.build`（`node:24.14-alpine` 构建专用镜像，满足 GEV engines 要求，跳过 puppeteer Chromium 下载）；`build/vite.js` 支持 `GEV_BASE_PATH` 环境变量，默认按 `/geye/` 子路径构建。
+- **踩坑修复**：vite-plugin-cesium 会把引擎拷到 `dist/<base>cesium`（双层嵌套），与 HTML 引用的 `/geye/cesium/` 不一致 —— 构建后自动拍平为 `dist/cesium`。
+- **托管方式**：`docker-compose.yml` frontend 容器卷挂载 `./gods-eye-view/dist → /usr/share/nginx/html/geye`（约 30MB 纯静态，不烤进镜像；GEV 更新只需重建 dist + 重启 frontend，无需重建镜像）。容器 nginx 既有 `try_files $uri $uri/` 直接支持目录型 URL。
+- **军航互动页（`/games`）**：新增「上帝之眼」卡片（新标签打开 `/geye/`）；移除「军机连连看」「战机模拟射击」两个无内容占位模块，保留风洞测试 + 上帝之眼双卡布局。
+- **苏州视角**：GEV 启动飞行动画由 Austin 改为苏州（金鸡湖东方之门），LOCATION 城市列表新增苏州（东方之门 / 金鸡湖 / 拙政园 / 虎丘塔 / 苏南硕放国际机场 5 个 POI）。
+- **天地图底图（已激活，2026-09-19）**：排查「放大后无街道」发现两层原因——①GEV 街道显示依赖 dev server 的 `/api/overpass` 路网代理（静态部署不存在，任何城市都无路网）；②大陆访问 Esri/OSM 瓦片源不稳导致 Cesium 停止细化。已接入天地图 stack（`img_w` 卫星 + `cia_w` 中文路名注记双层），**现为默认启动底图**；key 为浏览器端类型，域名白名单 `jsqfhk.com,www.jsqfhk.com,127.0.0.1`（本地验证用 `http://127.0.0.1:8080/geye/`）。启动视角为金鸡湖东岸 900m 正视东方之门；瓦片失败自动回退 Esri（threshold=4 抗网络抖动）；语音别名与工具枚举同步注册，128 项相关单测零回归。
+- **本地调试 SW 坑**：127.0.0.1 源若曾注册过旧版主站 PWA Service Worker（风洞修复前版本），会劫持 `/geye/` 导航渲染 React 404——DevTools → Application → Service Workers → Unregister 或控制台 `navigator.serviceWorker.getRegistrations().then(rs=>rs.forEach(r=>r.unregister()))` 后刷新即恢复。
+- **本地验证**：`/geye/`、Cesium 引擎、Esri 影像瓦片全链路 200；唯一 404 为 GEV dev provider 端点 `/api/realtime/debug-log`（静态部署预期内，HUD 优雅降级）。
+- **生产部署待办**（见 `gods-eye-view/godeye.md` §11）：rsync dist 至服务器 `/var/www/geye/`、宿主 nginx 加 `/geye/` location 与缓存策略、按合规要求关闭 military/installations 图层、可选配置 Cesium ion token；fork 到自有 GitHub 后 `git submodule set-url` 切换。
 
 ### 2026-07-25 — 学生 ID、固定考试密码与批量导入
 

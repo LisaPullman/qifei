@@ -11,7 +11,7 @@
 
 ```bash
 # 推荐方式（密码登录）
-PASSWORD='nf27)hE{X?Pr'
+PASSWORD='<SSH_PASSWORD见本地记录>'
 sshpass -p "$PASSWORD" ssh -o StrictHostKeyChecking=no ubuntu@1.117.58.243
 
 # 在脚本中自动化执行（解决密码含特殊字符问题）
@@ -19,7 +19,7 @@ echo "$PASSWORD" | sudo -S <command>
 
 # 旧式交互登录（会提示输入密码）
 ssh ubuntu@1.117.58.243
-# 提示 Password: 时输入: nf27)hE{X?Pr
+# 提示 Password: 时输入: <SSH_PASSWORD见本地记录>
 ```
 
 如需启用 SSH 公钥认证，请将本地公钥上传到服务器：
@@ -28,7 +28,7 @@ ssh ubuntu@1.117.58.243
 ssh-keygen -t ed25519 -C "deploy@qifei" -f ~/.ssh/qifei_deploy
 
 # 2. 上传公钥到服务器
-sshpass -p 'nf27)hE{X?Pr' ssh-copy-id -o StrictHostKeyChecking=no ubuntu@1.117.58.243
+sshpass -p '<SSH_PASSWORD见本地记录>' ssh-copy-id -o StrictHostKeyChecking=no ubuntu@1.117.58.243
 
 # 3. 验证免密登录
 ssh ubuntu@1.117.58.243 "echo ok"
@@ -139,7 +139,7 @@ ssh ubuntu@1.117.58.243 "echo ok"
 
 ```bash
 cd /Users/foxai/Desktop/QF
-PASSWORD='nf27)hE{X?Pr'
+PASSWORD='<SSH_PASSWORD见本地记录>'
 HOST=ubuntu@1.117.58.243
 
 # 用 sshpass 封装一个 alias，简化后续 ssh/scp/rsync 调用
@@ -565,7 +565,7 @@ sudo nginx -t && sudo systemctl restart nginx
 > 2026-07-19 更新：使用密码认证方式（详见上文 SSH 登录方式）
 
 ```bash
-PASSWORD='nf27)hE{X?Pr'
+PASSWORD='<SSH_PASSWORD见本地记录>'
 HOST=ubuntu@1.117.58.243
 ```
 
@@ -641,6 +641,76 @@ curl -sf http://1.117.58.243:3000/health
 
 ## 更新记录
 
+### 2026-09-19: 增量部署「上帝之眼 GEV /geye/ 子应用 + 天地图底图 + 军航互动改版」（纯前端，零数据丢失）
+
+**本次部署内容（纯前端，backend/数据库/宿主机 nginx 零改动）：**
+- **上帝之眼（God's Eye View，GEV）**：开源 Cesium 1.124 实时 3D 地球态势台（实时航班 ADS-B/卫星轨道/船舶/地震等公开数据图层），以 **git submodule** 接入（`gods-eye-view/`，上游 `bilawalsidhu/gods-eye-view` 锁 commit），`/geye/` 子路径上线，入口在军航互动页。
+- **构建方式**：`gods-eye-view/Dockerfile.build`（`node:24.14-alpine`，GEV engines 要求 Node ≥24.14；跳过 puppeteer Chromium 下载）→ 纯静态 dist 约 30MB → **compose 卷挂载** `./gods-eye-view/dist:/usr/share/nginx/html/geye:ro` 进 frontend 容器（不烤进镜像；GEV 更新无需重建镜像）。`build/vite.js` 支持 `GEV_BASE_PATH`（默认 `/geye/`）。
+- **天地图底图（默认）**：`TIANDITU_TOKEN` 构建时注入（`--build-arg`），`img_w` 卫星 + `cia_w` 中文路名注记双层，key 为**浏览器端类型**（公开 key，设计如此，同 Cesium ion token 性质），域名白名单 `jsqfhk.com,www.jsqfhk.com,127.0.0.1`（申请入口 `cloudcenter.tianditu.gov.cn`；**旧教程的 console.tianditu.gov.cn 已废弃、DNS 无记录**；白名单不支持 `localhost` 文本只认域名/IP）。瓦片失败自动回退 Esri（threshold=4）。
+- **军航互动页（`/games`）**：删除「军机连连看」「战机模拟射击」两个无内容占位模块，保留风洞测试 + 新增「上帝之眼」卡片（新标签打开 `/geye/`），双卡布局。
+- **苏州视角**：GEV 启动飞行动画 Austin → 苏州金鸡湖东岸 900m 正视东方之门（heading 300°）；LOCATION 城市列表新增苏州（东方之门/金鸡湖/拙政园/虎丘塔/苏南硕放国际机场）；HUD 上下文正确识别 `NEAR GATE OF THE ORIENT (SUZHOU)`。
+- **路由**：宿主机 nginx **无需改动**（`location /` 全量反代 127.0.0.1:8080 原样透传，同风洞先例）；frontend 容器 `try_files $uri $uri/` 已支持目录型 URL（坑 #12 的修复）；主站 PWA SW `navigateFallback: null` 不劫持子路径导航，GEV 不进 SW 预缓存（不经过 frontend 构建）。
+
+**数据库处理：** 无 schema 变更。部署前惯例 dump `server_backup_20260919.sql`（2.1 MB / 46 COPY 块）；`--no-deps` 仅重建 frontend 容器，backend（Up 2 天）/db/redis（Up 8 周）全程未动。
+
+**关键操作步骤（可复现）：**
+
+```bash
+PASSWORD='<SSH_PASSWORD见本地记录>'
+HOST='ubuntu@1.117.58.243'
+SSHE() { sshpass -p "$PASSWORD" ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "$HOST" "$1"; }
+
+# 0) 本地构建
+#    a) GEV（带天地图 token；无 token 时自动回退 Esri 行为不变）
+docker build --build-arg TIANDITU_TOKEN=c0e53a9dd375971538983867464f242f \
+  -f gods-eye-view/Dockerfile.build -t godeye:builder-full --target builder gods-eye-view
+docker create --name godeye-extract godeye:builder-full sleep 1
+docker cp godeye-extract:/build/dist /tmp/geye-dist-new && docker rm godeye-extract
+rsync -a --delete /tmp/geye-dist-new/ gods-eye-view/dist/
+#    b) 主站前端（坑 #10 空值覆盖 + 自检）
+cd frontend && VITE_API_BASE_URL= npm run build && cd ..
+grep -o 'http://localhost:4000[^"]' frontend/dist/assets/index-*.js   # 应为空
+
+# 1) 备份服务器库
+SSHE "docker exec aerospace-db pg_dump -U postgres -d aerospace --no-owner --clean --if-exists 2>/dev/null" > server_backup_20260919.sql
+
+# 2) rsync（风洞清单 + 排除 airE/music/vedios；gods-eye-view/dist 必须上传——服务器容器卷挂载它）
+rsync -az --exclude='.git' --exclude='node_modules' --exclude='.DS_Store' \
+  --exclude='.claude' --exclude='.kiro' --exclude='.playwright-mcp' \
+  --exclude='.env' --exclude='dev-dist' --exclude='backend/dist' \
+  --exclude='backend/uploads' --exclude='data/uploads' \
+  --exclude='pic' --exclude='SQL' --exclude='server_backup_*.sql' --exclude='deploy.md' \
+  --exclude='airE' --exclude='music' --exclude='vedios' \
+  --exclude='windtunnel-j35/dist' --exclude='windtunnel-j35/tests' \
+  -e "sshpass -p '$PASSWORD' ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null" \
+  ./ "$HOST:~/qifei/"
+
+# 3) 重建 frontend 镜像（主站 dist）+ force-recreate 容器（使 geye 卷挂载生效）
+SSHE "cd ~/qifei && sudo docker compose build frontend"
+SSHE "cd ~/qifei && sudo docker compose up -d --no-deps --force-recreate frontend"
+
+# 4) 验证
+curl -sf https://jsqfhk.com/health
+curl -s https://jsqfhk.com/geye/ | grep -o '<title>[^<]*</title>'    # → God's Eye View
+curl -s http://1.117.58.243/geye/ | grep -o '<title>[^<]*</title>'   # IP 兜底同样生效
+# 浏览器开 https://jsqfhk.com/geye/ → 默认天地图卫星+中文路名，飞入东方之门视角
+```
+
+**验证结果：**
+- 7 容器全 healthy，backend/db/redis 未动；`/geye/` HTTPS 域名与 IP:80 两条入口均 200，Cesium 引擎（5.7 MB）200。
+- 生产浏览器实测：`activeStack=tianditu`，183 张天地图瓦片 t0-t7 八子域全命中、零回退；HUD 识别苏州东方之门；中文路名注记显示。
+- `/games` 双卡布局正常、`/windtunnel/` 与 `/aire/` 回归正常、主站 PWA 正常。
+- **数据零丢失**：未动数据库（备份与 09-18 同规模 2.1 MB / 46 COPY）。
+
+**注意事项 / 踩坑（本次新增）：**
+- **坑 #17：vite-plugin-cesium 子路径双层嵌套。** `base:'/geye/'` 时插件把引擎拷到 `dist/geye/cesium/`（双层），而 index.html 引用 `/geye/cesium/`（单层）→ 404。Dockerfile.build 构建后拍平 `dist/<base>cesium → dist/cesium`。
+- **坑 #18：bind mount 挂目录 inode，删目录重建后容器看到空目录。** 本地 `rm -rf gods-eye-view/dist && docker cp` 后 `/geye/` 403（且容器 nginx `try_files` 兜底返回 SPA shell 造成"假 200"）。修复：rsync 覆盖内容不动目录，或重建后 `docker restart aerospace-frontend`。服务器 rsync 增量更新 dist 无此问题（容器即见新文件，无需重启）。
+- **坑 #19：GEV dev provider 端点静态部署必然 404。** GEV 的街道路网/交通流走 dev server 中间件（`/api/overpass`、`/api/tomtom/*`、`/api/google/nearby-places` 等），纯静态部署下全部 404、HUD 永远 "SYNCING ROAD NETWORK"——**这是无后端部署的预期形态**（GEV 官方演示跑在 dev 模式），非故障。街道显示已由天地图注记层（cia_w）解决。
+- **坑 #20：旧版 PWA SW 劫持子路径。** 曾在 `http://127.0.0.1:8080` 源注册过风洞修复**之前**版本 SW 的浏览器，访问 `/geye/` 会被 SW 的 navigateFallback 返回 SPA shell → React 404。本地调试遇 404 时先清 SW（DevTools → Application → Service Workers → Unregister）。生产 jsqfhk.com 的 SW 已是新版（navigateFallback null）无此问题。
+- **GEV 后续更新流程**：改 `gods-eye-view/` 源码 → 本地 docker build（带 token）→ extract+rsync 到 `gods-eye-view/dist/` → rsync 主仓库到服务器 → **无需重建 frontend 镜像**（卷挂载），服务器文件更新即生效。
+- **天地图 key 管理**：`c0e53a9dd375971538983867464f242f`（浏览器端、公开、白名单限 jsqfhk.com/www.jsqfhk.com/127.0.0.1）；泄露自查：dist JS 中明文存在属设计预期，防护靠白名单。换 key 需重新 build（`--build-arg TIANDITU_TOKEN=新key`）。
+- **本地看天地图**：用 `http://127.0.0.1:8080/geye/`（localhost 不在白名单会自动降级 Esri，属预期保护）。
+
 ### 2026-09-18（晚）: 课程页菜单改版 + airE 迁移至主域名 /aire/ 子路径（修 HSTS 跳转故障，零数据丢失）
 
 **背景（线上故障）**：用户从 https://jsqfhk.com 点「航空英语」按钮 → Safari 报错。原按钮硬编码 `http://43.143.108.114:3000`（**旧 IP，早已失效**），且主站 HTTPS 带 `Strict-Transport-Security` 头，浏览器把任何 `http://jsqfhk.com:3000` **强制升级为 https**，而 3000 端口只跑明文 HTTP → TLS 握手必然失败（坑 #13）。
@@ -656,7 +726,7 @@ curl -sf http://1.117.58.243:3000/health
 
 **关键操作步骤（可复现）：**
 ```bash
-PASSWORD='nf27)hE{X?Pr'
+PASSWORD='<SSH_PASSWORD见本地记录>'
 HOST=ubuntu@1.117.58.243
 SSHE() { sshpass -p "$PASSWORD" ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "$HOST" "$1"; }
 
@@ -705,7 +775,7 @@ SSHE "cd ~/qifei && sudo docker compose build frontend && sudo docker compose up
 **关键操作步骤（可复现）：**
 
 ```bash
-PASSWORD='nf27)hE{X?Pr'
+PASSWORD='<SSH_PASSWORD见本地记录>'
 HOST=ubuntu@1.117.58.243
 SSHE() { sshpass -p "$PASSWORD" ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "$HOST" "$1"; }
 
@@ -770,7 +840,7 @@ curl -s http://1.117.58.243/windtunnel/ | grep -o '<title>[^<]*</title>'  # IP �
 **关键操作步骤（可复现）：**
 
 ```bash
-PASSWORD='nf27)hE{X?Pr'
+PASSWORD='<SSH_PASSWORD见本地记录>'
 HOST=ubuntu@1.117.58.243
 SSHE() { sshpass -p "$PASSWORD" ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "$HOST" "$1"; }
 
@@ -863,7 +933,7 @@ SSHE "sudo cp /tmp/qifei.nginx.new /etc/nginx/sites-available/qifei && sudo ngin
 > 注：实际项目路径为 `/Users/foxai/Desktop/QF/qifei/`（历史记录中部分 `…/Desktop/qifei/` 为笔误）。
 
 ```bash
-PASSWORD='nf27)hE{X?Pr'
+PASSWORD='<SSH_PASSWORD见本地记录>'
 HOST=ubuntu@1.117.58.243
 SSHE() { sshpass -p "$PASSWORD" ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "$HOST" "$1"; }
 
@@ -918,7 +988,7 @@ SSHE "docker ps --format '{{.Names}}\t{{.Status}}' | grep aerospace-backend"
 **关键操作步骤（可复现）：**
 
 ```bash
-PASSWORD='nf27)hE{X?Pr'
+PASSWORD='<SSH_PASSWORD见本地记录>'
 HOST=ubuntu@1.117.58.243
 SSHC() { sshpass -p "$PASSWORD" ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "$HOST" "$1"; }
 
@@ -959,7 +1029,7 @@ SSHC "echo '$PASSWORD' | sudo -S docker ps --format '{{.Names}}\t{{.Status}}'"
 **注意事项 / 踩坑：**
 
 - **管理员真实密码是 `admin`，非 `.env` 里的 `Admin@2026`。** admin 用户在很早的部署中由 bootstrap 创建（密码 `admin`），之后 `.env` 的 `DEFAULT_ADMIN_PASSWORD` 改成 `Admin@2026`，但 `ensureDefaultAdmin` 对已存在用户**跳过**（启动日志 `Admin user already exists, skipping bootstrap`），不会更新密码。本次端到端测试首次用 `Admin@2026` 登录返回 401，改用 `admin` 成功。**建议**：上线前在 DB 用 bcrypt 重置为强随机密码。
-- **新增坑 #8：SSH 密码含 `)` `{` `}` `?` 等元字符，跨 SSH+eval 嵌套引号会被 shell 误解析。** 早期 `eval "$SSHC '...'"` 写法因密码里的 `)` 报 `syntax error near unexpected token )`，且密集短连接偶发 `Permission denied (publickey,password)`（疑似 sshd/连接速率限制，等 10s+ 重试即恢复）。**解法**：放弃 `eval`/alias，用本地 `PASSWORD='nf27)hE{X?Pr'`（单引号）+ 远端 `echo '$PASSWORD' | sudo -S`（单引号包住本地展开后的字面量），sudo 用 `-S` 从 stdin 读密码（远端无 TTY）。
+- **新增坑 #8：SSH 密码含 `)` `{` `}` `?` 等元字符，跨 SSH+eval 嵌套引号会被 shell 误解析。** 早期 `eval "$SSHC '...'"` 写法因密码里的 `)` 报 `syntax error near unexpected token )`，且密集短连接偶发 `Permission denied (publickey,password)`（疑似 sshd/连接速率限制，等 10s+ 重试即恢复）。**解法**：放弃 `eval`/alias，用本地 `PASSWORD='<SSH_PASSWORD见本地记录>'`（单引号）+ 远端 `echo '$PASSWORD' | sudo -S`（单引号包住本地展开后的字面量），sudo 用 `-S` 从 stdin 读密码（远端无 TTY）。
 - **PG18 `pg_dump` 现在输出 `\restrict <token> … \unrestrict <token>` 包裹**（dump 首尾各一行，token 为每次 dump 的随机串）。这是 PG18 的新安全特性，非泄漏、非损坏；用 PG18 `psql` 还原正常。本地核验该 dump 含 37 个 COPY 块、296 条 DDL、无密码泄漏。
 - **rsync 默认不删远端文件（无 `--delete`）**，历史 dist chunk（`Admin-Bw84IsZE.js`、`Admin-CA-KIp_j.js`、`Admin-DHYluztm.js`）残留在 `frontend/dist/assets/`，但 `index.html` 只引用新 chunk，旧 chunk 为无害死文件。如需清理可在 rsync 加 `--delete`（谨慎，会删服务器上本地已不存在的文件）。
 - backend 以 `npm run dev`（ts-node-dev）运行、源码 `COPY . .` 进镜像、**非卷挂载**——改后端必须 `--build` 重建镜像才生效，光重启容器不够。本次已 `docker compose build backend`。
@@ -984,7 +1054,7 @@ SSHC "echo '$PASSWORD' | sudo -S docker ps --format '{{.Names}}\t{{.Status}}'"
 **关键操作步骤（可复现）：**
 
 ```bash
-PASSWORD='nf27)hE{X?Pr'
+PASSWORD='<SSH_PASSWORD见本地记录>'
 HOST=ubuntu@1.117.58.243
 SSHC="sshpass -p '$PASSWORD' ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null $HOST"
 
@@ -1042,7 +1112,7 @@ eval "$SSHC 'sudo docker ps --format \"table {{.Names}}\t{{.Status}}\"'"
 **关键操作步骤（可复现）：**
 
 ```bash
-PASSWORD='nf27)hE{X?Pr'
+PASSWORD='<SSH_PASSWORD见本地记录>'
 HOST=ubuntu@1.117.58.243
 SSHC="sshpass -p '$PASSWORD' ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null $HOST"
 

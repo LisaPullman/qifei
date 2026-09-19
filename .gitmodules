@@ -1,3 +1,6 @@
 [submodule "airE"]
 	path = airE
 	url = https://github.com/LisaPullman/airE.git
+[submodule "gods-eye-view"]
+	path = gods-eye-view
+	url = https://github.com/LisaPullman/gods-eye-view.git

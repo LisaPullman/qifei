@@ -1,4 +1,4 @@
-import { Plane, Wind, Target } from 'lucide-react';
+import { Wind, Globe } from 'lucide-react';
 import { useLanguage } from '../contexts/LanguageContext';
 
 const Games = () => {
@@ -6,23 +6,6 @@ const Games = () => {
     const games = [
         {
             id: 1,
-            name: {
-                zh: "军机连连看",
-                en: "Military Aircraft Match"
-            },
-            description: {
-                zh: "认识各种军用飞机，匹配战机型号与特点",
-                en: "Learn military aircraft and match jet models with their features"
-            },
-            icon: <Plane className="w-8 h-8 text-cyan-400" />,
-            color: "from-blue-500 to-cyan-500",
-            status: {
-                zh: "即将推出",
-                en: "Coming Soon"
-            }
-        },
-        {
-            id: 2,
             name: {
                 zh: "风洞测试",
                 en: "Wind Tunnel Test"
@@ -40,21 +23,22 @@ const Games = () => {
             link: "/windtunnel/"
         },
         {
-            id: 3,
+            id: 2,
             name: {
-                zh: "战机模拟射击",
-                en: "Combat Simulation"
+                zh: "上帝之眼",
+                en: "God's Eye View"
             },
             description: {
-                zh: "体验战机作战训练，提升战术素养",
-                en: "Experience combat training and improve tactical skills"
+                zh: "3D 实时地球态势 — 追踪全球航班、卫星轨道与船舶动态",
+                en: "Live 3D globe — track flights, satellite orbits and vessels worldwide"
             },
-            icon: <Target className="w-8 h-8 text-red-400" />,
-            color: "from-red-500 to-orange-500",
+            icon: <Globe className="w-8 h-8 text-indigo-400" />,
+            color: "from-indigo-500 to-purple-600",
             status: {
-                zh: "开发中",
-                en: "In Development"
-            }
+                zh: "开始体验",
+                en: "Start Experience"
+            },
+            link: "/geye/"
         }
     ];
 
@@ -70,7 +54,7 @@ const Games = () => {
                     </p>
                 </div>
 
-                <div className="grid md:grid-cols-3 gap-8 max-w-6xl mx-auto">
+                <div className="grid md:grid-cols-2 gap-8 max-w-3xl mx-auto">
                     {games.map((game) => (
                         <div key={game.id} className="glass-effect rounded-2xl p-8 hover:transform hover:scale-105 transition-all duration-300 relative overflow-hidden group">
                             <div className={`absolute top-0 left-0 w-full h-1 bg-gradient-to-r ${game.color}`} />
